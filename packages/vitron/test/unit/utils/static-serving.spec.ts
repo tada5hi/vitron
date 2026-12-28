@@ -1,11 +1,15 @@
+import { once } from 'node:events';
 import {
     mkdir,
     mkdtemp,
     rm,
     writeFile,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { request } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
 import path from 'node:path';
+import { buffer } from 'node:stream/consumers';
 import type { BrowserWindow } from 'electron';
 import {
     afterEach,
@@ -14,23 +18,39 @@ import {
     it,
     vi,
 } from 'vitest';
-import { serve } from '../../../src/exports/main/module';
 
-const { app } = vi.hoisted(() => ({ app: { isPackaged: true, getAppPath: () => '' } }));
+const { app, switches } = vi.hoisted(() => {
+    const values = new Map<string, string>();
+
+    return {
+        switches: values,
+        app: {
+            isPackaged: true,
+            isReady: () => false,
+            getAppPath: () => '',
+            commandLine: {
+                appendSwitch: (name: string, value: string) => values.set(name, value),
+                getSwitchValue: (name: string) => values.get(name) ?? '',
+            },
+        },
+    };
+});
 
 vi.mock('electron', () => ({ app }));
-
-type Handler = (request: Request) => Promise<Response>;
 
 let root: string;
 
 beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'vitron-renderer-'));
     vi.spyOn(app, 'getAppPath').mockReturnValue(root);
+    // The module starts its server while it loads, as an application does once per launch.
+    vi.resetModules();
+    switches.clear();
 });
 
 afterEach(async () => {
     vi.restoreAllMocks();
+    app.isPackaged = true;
     await rm(root, { recursive: true, force: true });
 });
 
@@ -41,47 +61,46 @@ async function write(files: Record<string, string>) {
     }
 }
 
-function createSession() {
-    const handlers = new Map<string, Handler>();
-    // Requests that leave the application.
-    const network = vi.fn<(request: Request, init?: object) => Promise<Response>>(async () => new Response('network'));
-
-    return {
-        network,
-        // The session's own fetch(), as opposed to the page's request().
-        fetch: network,
-        protocol: {
-            handle: (scheme: string, handler: Handler) => {
-                // Electron throws as well.
-                if (handlers.has(scheme)) {
-                    throw new Error(`Failed to register protocol: ${scheme}`);
-                }
-
-                handlers.set(scheme, handler);
-            },
-        },
-        request: (url: string, init?: RequestInit) => handlers.get('http')!(new Request(url, init)),
-    };
-}
-
-function createWindow(session = createSession()) {
+function createWindow() {
     const loadURL = vi.fn<(url: string) => Promise<void>>(async () => {});
 
+    return { window: { loadURL } as unknown as BrowserWindow, loadURL };
+}
+
+function getPort() {
+    return Number(/^MAP vitron\.localhost 127\.0\.0\.1:(\d+)/.exec(switches.get('host-resolver-rules') ?? '')?.[1]);
+}
+
+type Init = { method?: string, headers?: Record<string, string> };
+
+// Reaches the server the way Chromium does. Unlike fetch(), it sends the path as given.
+async function send(url: string, file: string, { method = 'GET', headers = {} }: Init = {}) {
+    const outgoing = request({
+        host: '127.0.0.1',
+        port: getPort(),
+        path: file,
+        method,
+        headers: { host: new URL(url).host, ...headers },
+        agent: false,
+    }).end();
+    const [response] = await once(outgoing, 'response');
+
     return {
-        window: { loadURL, webContents: { session } } as unknown as BrowserWindow, 
-        loadURL, 
-        session, 
+        status: response.statusCode as number,
+        headers: response.headers as IncomingHttpHeaders,
+        text: (await buffer(response)).toString(),
     };
 }
 
-async function open(directory?: string, session = createSession()) {
-    const { window, loadURL } = createWindow(session);
+async function open(directory?: string) {
+    const { serve } = await import('../../../src/exports/main/module');
+    const { window, loadURL } = createWindow();
 
     await serve(window, { directory: directory && path.join(root, directory) });
 
     const url = loadURL.mock.calls[0][0];
 
-    return { url, get: (file: string, init?: RequestInit) => session.request(new URL(file, url).href, init) };
+    return { url, get: (file: string, init?: Init) => send(url, file, init) };
 }
 
 it('serves the renderer index, assets, MIME, HEAD and byte ranges', async () => {
@@ -98,32 +117,32 @@ it('serves the renderer index, assets, MIME, HEAD and byte ranges', async () => 
     const page = await get('/');
 
     expect(page.status).toBe(200);
-    expect(await page.text()).toBe('<h1>renderer</h1>');
-    expect(page.headers.get('content-type')).toContain('text/html');
-    expect(await (await get('/index.html')).text()).toBe('<h1>renderer</h1>');
-    expect(await (await get('/about')).text()).toBe('about');
+    expect(page.text).toBe('<h1>renderer</h1>');
+    expect(page.headers['content-type']).toContain('text/html');
+    expect((await get('/index.html')).text).toBe('<h1>renderer</h1>');
+    expect((await get('/about')).text).toBe('about');
 
     const script = await get('/app.js');
 
     expect(script.status).toBe(200);
-    expect(script.headers.get('content-type')).toMatch(/(text|application)\/javascript/);
-    expect(await script.text()).toBe('window.ready = true;');
+    expect(script.headers['content-type']).toMatch(/(text|application)\/javascript/);
+    expect(script.text).toBe('window.ready = true;');
 
     const head = await get('/app.js', { method: 'HEAD' });
 
     expect(head.status).toBe(200);
-    expect(head.headers.get('content-length')).toBe('20');
+    expect(head.headers['content-length']).toBe('20');
 
     const range = await get('/app.js', { headers: { Range: 'bytes=7-11' } });
 
     expect(range.status).toBe(206);
-    expect(range.headers.get('content-range')).toBe('bytes 7-11/20');
-    expect(await range.text()).toBe('ready');
+    expect(range.headers['content-range']).toBe('bytes 7-11/20');
+    expect(range.text).toBe('ready');
 
     const several = await get('/app.js', { headers: { Range: 'bytes=0-1,8-9' } });
 
     expect(several.status).toBe(200);
-    expect(await several.text()).toBe('window.ready = true;');
+    expect(several.text).toBe('window.ready = true;');
     expect((await get('/missing.js')).status).toBe(404);
 });
 
@@ -133,18 +152,17 @@ it('serves .vitron/renderer of the application by default', async () => {
     const { url, get } = await open();
 
     expect(url).toBe('http://vitron.localhost/');
-    expect(await (await get('/')).text()).toBe('default directory');
+    expect((await get('/')).text).toBe('default directory');
 });
 
 it('shares one origin between windows of the same directory', async () => {
     await write({ '.vitron/renderer/index.html': 'shared' });
 
-    const session = createSession();
-    const first = await open('.vitron/renderer', session);
-    const second = await open('.vitron/renderer/', session);
+    const first = await open('.vitron/renderer');
+    const second = await open('.vitron/renderer/');
 
     expect(second.url).toBe(first.url);
-    expect(await (await second.get('/')).text()).toBe('shared');
+    expect((await second.get('/')).text).toBe('shared');
 });
 
 it('gives every directory its own origin, whatever the order', async () => {
@@ -153,51 +171,20 @@ it('gives every directory its own origin, whatever the order', async () => {
         'windows/Settings Page/index.html': 'settings',
     });
 
-    const session = createSession();
-    const settings = await open('windows/Settings Page', session);
-    const main = await open('.vitron/renderer', session);
+    const settings = await open('windows/Settings Page');
+    const main = await open('.vitron/renderer');
 
     expect(settings.url).toBe('http://windows-settings-page.vitron.localhost/');
     expect(main.url).toBe('http://vitron.localhost/');
-    expect(await (await settings.get('/')).text()).toBe('settings');
-    expect(await (await main.get('/')).text()).toBe('main');
-});
-
-it('passes requests to other servers on to the network', async () => {
-    await write({ '.vitron/renderer/index.html': 'renderer' });
-
-    const session = createSession();
-
-    await open('.vitron/renderer', session);
-
-    for (const url of ['http://example.com/api', 'http://localhost:8080/', 'http://vitron.localhost:8080/']) {
-        expect(await (await session.request(url)).text()).toBe('network');
-
-        const [request, options] = session.network.mock.lastCall!;
-
-        expect(request.url).toBe(url);
-        // Without this the request would come straight back to the handler.
-        expect(options).toEqual({ bypassCustomProtocolHandlers: true });
-    }
+    expect((await settings.get('/')).text).toBe('settings');
+    expect((await main.get('/')).text).toBe('main');
 });
 
 it('rejects two directories that would share an origin', async () => {
     await write({ 'a/b/index.html': 'first', 'a-b/index.html': 'second' });
 
-    const session = createSession();
-
-    await open('a/b', session);
-    await expect(open('a-b', session)).rejects.toThrow('http://a-b.vitron.localhost/');
-});
-
-it('serves each session on its own', async () => {
-    await write({ '.vitron/renderer/index.html': 'renderer' });
-
-    for (const session of [createSession(), createSession()]) {
-        const { get } = await open('.vitron/renderer', session);
-
-        expect(await (await get('/')).text()).toBe('renderer');
-    }
+    await open('a/b');
+    await expect(open('a-b')).rejects.toThrow('http://a-b.vitron.localhost/');
 });
 
 it('confines requests to visible files inside the renderer directory', async () => {
@@ -223,7 +210,7 @@ it('confines requests to visible files inside the renderer directory', async () 
         '/%00',
         '/%zz',
     ]) {
-        expect((await get(file)).status, file).toBe(404);
+        expect([400, 404], file).toContain((await get(file)).status);
     }
 
     expect((await get('/index.html')).status).toBe(200);
@@ -236,7 +223,61 @@ it('answers with a server error when the renderer directory is missing', async (
     expect((await get('/index.html')).status).toBe(500);
 });
 
+it('answers only for its own address', async () => {
+    await write({ '.vitron/renderer/index.html': 'renderer' });
+
+    const { get } = await open();
+
+    // A page in a browser can reach the port, but not with the address of the renderer.
+    for (const host of [`127.0.0.1:${getPort()}`, `vitron.localhost:${getPort()}`, 'example.com']) {
+        expect((await get('/', { headers: { host } })).status, host).toBe(404);
+    }
+});
+
+it('listens on the loopback address alone', async () => {
+    await open();
+
+    const external = Object.values(networkInterfaces()).flat().find((address) => address?.family === 'IPv4' && !address.internal);
+
+    if (!external) {
+        return;
+    }
+
+    const outgoing = request({
+        host: external.address, 
+        port: getPort(), 
+        timeout: 1000, 
+    });
+
+    outgoing.on('timeout', () => outgoing.destroy(new Error('timeout')));
+    await expect(once(outgoing.end(), 'response')).rejects.toThrow();
+});
+
+it('makes Chromium check for a new version of every file', async () => {
+    await write({ '.vitron/renderer/index.html': 'renderer' });
+
+    const { get } = await open();
+
+    // The origin outlives an update of the application, and so does Chromium's cache.
+    expect((await get('/')).headers['cache-control']).toBe('public,max-age=0,must-revalidate');
+});
+
+it('keeps resolver rules the application has set', async () => {
+    switches.set('host-resolver-rules', 'MAP example.com 127.0.0.1');
+    await open();
+
+    expect(switches.get('host-resolver-rules')).toMatch(/^MAP example\.com 127\.0\.0\.1,MAP vitron\.localhost 127\.0\.0\.1:\d+,MAP \*\.vitron\.localhost 127\.0\.0\.1:\d+$/);
+});
+
+it('rejects when it was imported after the app is ready', async () => {
+    vi.spyOn(app, 'isReady').mockReturnValue(true);
+
+    await expect(open()).rejects.toThrow('Import vitron/main at the top of your main entry');
+    expect(switches.size).toBe(0);
+});
+
 it('rejects when the page fails to load', async () => {
+    const { serve } = await import('../../../src/exports/main/module');
     const { window, loadURL } = createWindow();
 
     loadURL.mockRejectedValueOnce(new Error('load failed'));
@@ -245,15 +286,13 @@ it('rejects when the page fails to load', async () => {
 });
 
 it('loads the development server while the app is not packaged', async () => {
-    const { window, loadURL } = createWindow();
-
     app.isPackaged = false;
 
-    try {
-        await serve(window, { port: 4000 });
+    const { serve } = await import('../../../src/exports/main/module');
+    const { window, loadURL } = createWindow();
 
-        expect(loadURL).toHaveBeenCalledExactlyOnceWith('http://localhost:4000');
-    } finally {
-        app.isPackaged = true;
-    }
+    await serve(window, { port: 4000 });
+
+    expect(loadURL).toHaveBeenCalledExactlyOnceWith('http://localhost:4000');
+    expect(switches.size).toBe(0);
 });

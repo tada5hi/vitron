@@ -76,8 +76,20 @@ test('keeps browser storage when a production app is launched again', async ({ e
     expect(await page.evaluate(async () => [
         localStorage.getItem('key'),
         document.cookie,
-        (await indexedDB.databases()).map(({ name }) => name),
-    ])).toEqual(['value', 'token=secret', ['database']]);
+        await new Promise((resolve, reject) => {
+            const request = indexedDB.open('database', 1);
+
+            // Without the first launch's data the store is missing.
+            request.onupgradeneeded = () => resolve(undefined);
+            request.onerror = reject;
+            request.onsuccess = () => {
+                const record = request.result.transaction('store').objectStore('store').get('key');
+
+                record.onsuccess = () => resolve(record.result);
+                record.onerror = reject;
+            };
+        }),
+    ])).toEqual(['value', 'token=secret', 'value']);
 });
 
 test('fails packaging when a production dependency is not installed', async ({ example }) => {

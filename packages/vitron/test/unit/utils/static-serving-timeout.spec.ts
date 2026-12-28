@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { request } from 'node:http';
 import type { BrowserWindow } from 'electron';
 import { defineCoreHandler } from 'routup';
 import {
@@ -10,7 +12,16 @@ import { serve } from '../../../src/exports/main/module';
 
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn(() => new Promise<Response>(() => {})) }));
 
-vi.mock('electron', () => ({ app: { isPackaged: true, getAppPath: () => '.' } }));
+const switches = vi.hoisted(() => new Map<string, string>());
+
+vi.mock('electron', () => ({
+    app: {
+        isPackaged: true,
+        isReady: () => false,
+        getAppPath: () => '.',
+        commandLine: { appendSwitch: (name: string, value: string) => switches.set(name, value), getSwitchValue: () => '' },
+    },
+}));
 vi.mock('@routup/assets', () => ({ createHandler: () => defineCoreHandler(() => lookup()) }));
 
 afterEach(() => {
@@ -18,19 +29,25 @@ afterEach(() => {
 });
 
 it('answers 408 when an asset lookup never resolves', async () => {
-    const handle = vi.fn();
+    await serve({ loadURL: async () => {} } as unknown as BrowserWindow, {});
 
-    await serve({
-        loadURL: async () => {},
-        webContents: { session: { protocol: { handle } } },
-    } as unknown as BrowserWindow, {});
+    const port = /127\.0\.0\.1:(\d+)/.exec(switches.get('host-resolver-rules')!)![1];
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    const response: Promise<Response> = handle.mock.calls[0][1](new Request('http://vitron.localhost/'));
+    const outgoing = request({
+        host: '127.0.0.1', 
+        port, 
+        headers: { host: 'vitron.localhost' }, 
+        agent: false, 
+    }).end();
+    const answered = once(outgoing, 'response');
 
     await vi.waitFor(() => expect(lookup).toHaveBeenCalled());
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect((await response).status).toBe(408);
+    const [response] = await answered;
+
+    response.resume();
+    expect(response.statusCode).toBe(408);
 });

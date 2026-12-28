@@ -22,9 +22,9 @@ Keep the three Electron application processes in one development workflow while 
 | Renderer URLs | Branch between development and packaged loading yourself | `serve()` handles the two loading paths |
 | Desktop output | Coordinate builds and electron-builder | `vitron build` builds all three parts, then invokes the packager |
 
-<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files from the private address vitron.localhost, without a server or port. Both paths load the BrowserWindow."></p>
+<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files from the private address vitron.localhost, whichever port is free. Both paths load the BrowserWindow."></p>
 
-Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses no server or port: Electron passes every request for `http://vitron.localhost` to Vitron, which answers with the file from the renderer directory. The address exists only inside your app, so any number of apps can use it at once, and it stays the same on every launch, so cookies, `localStorage` and IndexedDB persist. Chromium treats it as a secure context.
+Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses the address `http://vitron.localhost`, which exists only inside your app. Vitron serves the renderer directory on a free loopback port and tells Chromium to find the address there. The port may change on every launch, but it is not part of the address, so any number of apps can run at once, and cookies, `localStorage` and IndexedDB persist if the window's session does, as the default session and `persist:` partitions do. Chromium treats the address as a secure context.
 
 ## Features
 
@@ -240,8 +240,11 @@ The files land next to each build output, such as `.vitron/renderer/third-party-
 ## Notes
 
 - **Static desktop renderer.** Packaged loading serves files; it does not start a framework SSR server.
-- **Packaged pages have the origin `http://vitron.localhost`.** Allow it in the CORS settings of a backend your page calls. A `directory` other than `.vitron/renderer` gets an origin named after its path in the app, for example `http://windows-settings.vitron.localhost`, with storage of its own. Apps built with Vitron 2 used `http://127.0.0.1`, so cookies they saved are not carried over to version 3.
-- **Prefer `https` backends in packaged apps.** Electron hands Vitron every plain `http` request of the window's session, and Vitron passes those for other servers on. They arrive without an `Origin` header, and Chromium does not apply CORS to them. The page cannot see redirects, and a plain text stream may arrive in one piece. `https` and WebSocket connections are not affected. An app cannot add its own `http` protocol handler to that session.
+- **Packaged pages have the origin `http://vitron.localhost` by default.** Allow it in the CORS settings of a backend your page calls. A `directory` other than `.vitron/renderer` gets an origin named after its path in the app, for example `http://windows-settings.vitron.localhost`, with storage of its own. Characters other than letters and digits become `-`, so `a/b` and `a-b` would share an origin and its storage: `serve()` rejects the second one. Apps built with Vitron 2 used `http://127.0.0.1`, so cookies they saved are not carried over to version 3.
+- **Import `vitron/main` at the top of your main entry.** Chromium reads the address rule once, when the app gets ready. `serve()` rejects in a packaged app if the import came later.
+- **Setting `host-resolver-rules` yourself replaces Vitron's rule.** Set the switch before importing `vitron/main`, which adds to it, or include its current value.
+- **Keep loopback addresses out of a proxy.** Chromium bypasses proxies for them by default. A session with the proxy bypass rule `<-loopback>` cannot load the renderer.
+- **Other programs on the computer can read the renderer files.** The server listens on `127.0.0.1` only and serves nothing else, so keep secrets out of the renderer. Mac App Store builds need the `com.apple.security.network.server` entitlement.
 - **Renderer dependencies are bundled.** The built-in Vite renderer bundles the project dependencies it imports; only Electron's own modules stay external. Main and preload builds keep `dependencies` and `peerDependencies` external.
 - **External renderers have 60 seconds to answer.** `vitron dev` waits until a Nuxt, Next.js or custom renderer answers at `/`. Any status except 502, 503 and 504 counts as ready.
 - **The first main or preload build must succeed.** An error in it ends `vitron dev`; later errors keep it watching.
