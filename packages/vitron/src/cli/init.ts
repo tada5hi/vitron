@@ -96,5 +96,7 @@ export class InitCommand implements CommandModule {
                 logSuccess(`Created ${templateFile}`);
             }
         }
+
+        logStep('Next steps: npm install, then npm run dev');
     }
 }

@@ -83,6 +83,7 @@ it('scaffolds into --root without escape codes in redirected output', async () =
 
         expect(result.status, result.stderr).toBe(0);
         expect(result.stdout).toContain('vitron Created package.json');
+        expect(result.stdout).toContain('vitron Next steps: npm install, then npm run dev');
         expect(JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).name).toBe('vitron-app');
         expect(stripVTControlCharacters(result.stdout)).toBe(result.stdout);
     } finally {
