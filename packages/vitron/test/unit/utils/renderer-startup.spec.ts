@@ -19,6 +19,8 @@ import * as processes from '../../../src/apps/renderer/ps';
 import { buildConfig } from '../../../src/config/utils/build';
 
 const HOST = '127.0.0.1';
+// A worker that a failed test leaves behind must not keep the test run open.
+const EXPIRE = 'setTimeout(() => process.exit(), 30_000);';
 const isWindows = process.platform === 'win32';
 
 let projects: string[] = [];
@@ -51,7 +53,11 @@ afterEach(async () => {
         killGroup(pid);
     }
 
-    await Promise.all(projects.map((project) => fs.rm(project, { recursive: true, force: true, maxRetries: 10 })));
+    await Promise.all(projects.map((project) => fs.rm(project, {
+        recursive: true, 
+        force: true, 
+        maxRetries: 10, 
+    })));
     projects = [];
 });
 
@@ -90,13 +96,20 @@ function spawnExternalRenderer(port: number, body: string, onTerminate = 'proces
 
 function spawnLauncher(port: number, options: { exit?: boolean, ignoreSigterm?: boolean } = {}) {
     const worker = `
+        ${EXPIRE}
         ${options.ignoreSigterm ? "process.on('SIGTERM', () => {});" : ''}
         require('node:http').createServer((_request, response) => response.end('worker')).listen(${port}, ${JSON.stringify(HOST)});
+    `;
+    // The renderer polls every 100 ms, so it sees the worker before the launcher exits.
+    const exitAfterReady = `
+        const poll = () => fetch('http://${HOST}:${port}').then(() => setTimeout(() => process.exit(0), 1000), () => setTimeout(poll, 50));
+
+        poll();
     `;
     // On Windows, Node ends its non-detached children when it exits; a shell does not.
     const child = spawn(process.execPath, ['-e', `
         require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}], { stdio: 'ignore', detached: ${isWindows} });
-        ${options.exit ? 'setTimeout(() => process.exit(0), 200);' : 'setInterval(() => {}, 1000);'}
+        ${options.exit ? exitAfterReady : 'setInterval(() => {}, 1000);'}
     `], { stdio: 'ignore', detached: process.platform !== 'win32' });
 
     externalRenderers.push(child);
@@ -359,11 +372,12 @@ it('stop frees a port held by a worker of the launcher', async () => {
 it('stop frees the port when the launcher already exited', async () => {
     const port = await getRandomPort(HOST);
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
-    const launcher = spawnLauncher(port, { exit: true });
-
-    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(launcher);
+    const spawnProcess = vi.spyOn(processes, 'spawnRendererProcess').mockImplementation(() => spawnLauncher(port, { exit: true }));
 
     await renderer.start();
+
+    const launcher = spawnProcess.mock.results[0].value as ChildProcess;
+
     await once(launcher, 'close');
     await waitForPort(port);
 
@@ -377,6 +391,7 @@ it('stop frees the port when the shell of a custom command already exited', asyn
 
     projects.push(root);
     await fs.writeFile(path.join(root, 'worker.cjs'), `
+        ${EXPIRE}
         require('node:http').createServer((_request, response) => response.end('worker')).listen(${port}, ${JSON.stringify(HOST)});
     `);
     await fs.writeFile(path.join(root, 'wait.cjs'), `
@@ -409,11 +424,12 @@ it('stop frees the port when the shell of a custom command already exited', asyn
 it('kills a worker that ignores SIGTERM after the launcher exits', async () => {
     const port = await getRandomPort(HOST);
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
-    const launcher = spawnLauncher(port, { exit: true, ignoreSigterm: true });
-
-    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(launcher);
+    const spawnProcess = vi.spyOn(processes, 'spawnRendererProcess').mockImplementation(() => spawnLauncher(port, { exit: true, ignoreSigterm: true }));
 
     await renderer.start();
+
+    const launcher = spawnProcess.mock.results[0].value as ChildProcess;
+
     await once(launcher, 'close');
     await waitForPort(port);
 
