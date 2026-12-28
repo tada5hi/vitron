@@ -47,5 +47,12 @@ it('passes every --flags value to the packager', async () => {
 
     await runCommand(defineBuildCommand(), { rawArgs: ['--root', '.', '--flags', 'mac', 'x64', '-f', 'arm64'] });
 
-    expect(sync.mock.lastCall?.[1].slice(-3).sort()).toEqual(['--arm64', '--mac', '--x64']);
+    expect(sync.mock.lastCall?.[1].slice(-3)).toEqual(['--mac', '--x64', '--arm64']);
+});
+
+it.each([
+    [['win', '--flags', 'mac']],
+    [['--flags', 'mac', '--config', 'custom.yml', 'win']],
+])('rejects the stray target in %s', async (rawArgs) => {
+    await expect(runCommand(defineBuildCommand(), { rawArgs })).rejects.toThrow("Unexpected argument 'win'");
 });

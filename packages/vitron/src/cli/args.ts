@@ -30,23 +30,39 @@ export function assertArgs(
         };
     }
 
-    const { values, positionals } = parseArgs({
+    const { tokens } = parseArgs({
         args: rawArgs,
         options,
         allowPositionals: true,
+        tokens: true,
     });
 
-    for (const [name, value] of Object.entries(values)) {
-        if (name !== list && Array.isArray(value) && value.length > 1) {
-            throw new Error(`Option --${name} was given more than once.`);
+    const items: string[] = [];
+    const seen = new Set<string>();
+    let current: string | undefined;
+
+    for (const token of tokens) {
+        if (token.kind === 'option') {
+            current = token.name;
+
+            if (current === list) {
+                items.push(token.value as string);
+            } else if (seen.has(current)) {
+                throw new Error(`Option --${current} was given more than once.`);
+            }
+
+            seen.add(current);
+        } else if (token.kind === 'positional') {
+            // Only a value right after the list option belongs to it.
+            if (!list || current !== list) {
+                throw new Error(`Unexpected argument '${token.value}'.`);
+            }
+
+            items.push(token.value);
+        } else {
+            current = undefined;
         }
     }
 
-    const items = list ? values[list] as string[] | undefined : undefined;
-
-    if (!items && positionals.length > 0) {
-        throw new Error(`Unexpected argument '${positionals[0]}'.`);
-    }
-
-    return [...(items ?? []), ...positionals];
+    return items;
 }
