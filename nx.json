@@ -41,6 +41,7 @@
     ],
     "sharedGlobals": [
       "{workspaceRoot}/package.json",
+      "{workspaceRoot}/package-lock.json",
       "{workspaceRoot}/tsconfig*.json",
       {
         "runtime": "node --version"
