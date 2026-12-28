@@ -84,6 +84,49 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 
 
+## [3.0.0](https://github.com/tada5hi/vitron/compare/v2.4.0...v3.0.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* packaged pages have the origin http://vitron.localhost, so cookies saved by earlier versions are not carried over and backends that restrict origins must allow it. A packaged app must import vitron/main before it is ready. buildDirectory must be inside the project and must not overlap a source directory. The built-in renderer build bundles dependencies and peerDependencies. The env config option is removed.
+* vitron build takes several flags as a comma-separated value (--flags mac,x64) instead of separate values, and the CLI no longer rejects unknown or repeated options.
+* invalid options in vitron.config fail with an error instead of being ignored or replaced by a default, and vitron dev fails if the port of a Nuxt, Next.js or custom renderer is already in use.
+* an invalid port in the Vitron config or --port now fails instead of falling back to another port.
+* **deps:** custom renderer commands now run through a shell, and a failed renderer build stops vitron build.
+* **apps:** custom renderer commands now run through a shell, and a failed renderer build stops vitron build.
+* custom renderer commands now run through a shell, and a failed renderer build stops vitron build.
+* **dev:** Vitron now provides import-only ESM exports, no longer publishes CommonJS artifacts, and requires Node.js >=24.15.0.
+
+### Features
+
+* add a start page to the scaffold and print the next steps ([51bb960](https://github.com/tada5hi/vitron/commit/51bb960ba1ec5b0b44fc214f23b6e33b73538caf))
+* adopt dependency features, validate ports and style CLI output ([#1177](https://github.com/tada5hi/vitron/issues/1177)) ([b99ff5f](https://github.com/tada5hi/vitron/commit/b99ff5f8fd8cb879ffc2520bf04743b6cae9f637))
+* harden renderer commands, add Next 14+ and end dev with Electron ([#1150](https://github.com/tada5hi/vitron/issues/1150)) ([19b2e26](https://github.com/tada5hi/vitron/commit/19b2e269c4728aacf72bf71ba493321d4f8f5e3c))
+* match the logo to the terminal color scheme ([10dcf3a](https://github.com/tada5hi/vitron/commit/10dcf3a5d6479112e72712bf4468128898ba4be9))
+* report invalid config options and update dependencies ([#1180](https://github.com/tada5hi/vitron/issues/1180)) ([c57e671](https://github.com/tada5hi/vitron/commit/c57e671c718dbd7bd47bfb21660ec713a4f0d2d2)), refs [#1179](https://github.com/tada5hi/vitron/issues/1179)
+
+
+### Bug Fixes
+
+* **deps:** bump actions/checkout from 6 to 7 ([#1132](https://github.com/tada5hi/vitron/issues/1132)) ([6199ba2](https://github.com/tada5hi/vitron/commit/6199ba25aa6c66a3ea38124aace057cde5f1b7c7))
+* **deps:** bump the majorprod group with 3 updates ([#1122](https://github.com/tada5hi/vitron/issues/1122)) ([23c1516](https://github.com/tada5hi/vitron/commit/23c151692eb2813f8fc9f1cf0744e8a74b4dbc89))
+* keep packaged app storage and unblock the 3.0.0 release ([#1184](https://github.com/tada5hi/vitron/issues/1184)) ([1647f50](https://github.com/tada5hi/vitron/commit/1647f507bf80a1958911361805806f8bcf78b809))
+* make scaffolded projects build on Linux and update the templates ([#1182](https://github.com/tada5hi/vitron/issues/1182)) ([0044394](https://github.com/tada5hi/vitron/commit/0044394ec76a80154633a191c4f86acfbc5dc6ae))
+* serialize Electron restarts and add Playwright coverage ([#1144](https://github.com/tada5hi/vitron/issues/1144)) ([08e07a5](https://github.com/tada5hi/vitron/commit/08e07a519ea55e6924a1fb7d1db7b7c6cf727351))
+
+
+### Code Refactoring
+
+* **apps:** share main and preload build policy ([#1152](https://github.com/tada5hi/vitron/issues/1152)) ([8d64927](https://github.com/tada5hi/vitron/commit/8d6492712df8e4e3d77c2ee7d663f388df5b1c38))
+* **dev:** own the dev lifecycle and move to routup 6 ([#1147](https://github.com/tada5hi/vitron/issues/1147)) ([706839a](https://github.com/tada5hi/vitron/commit/706839a5a1e5edc186d40622d0a16286c708dc6c))
+* replace yargs with citty ([#1186](https://github.com/tada5hi/vitron/issues/1186)) ([6266232](https://github.com/tada5hi/vitron/commit/626623289006e64506dc2e08e4e5de8321bfd9c8))
+
+
+### Build System
+
+* **deps:** move to Vite 8 ([#1155](https://github.com/tada5hi/vitron/issues/1155)) ([8e78532](https://github.com/tada5hi/vitron/commit/8e7853289095aacca4b423901b386294b574c87d))
+
 ## [2.4.0](https://github.com/tada5hi/vitron/compare/v2.3.0...v2.4.0) (2025-04-04)
 
 
