@@ -38,7 +38,8 @@
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/tada5hi/vitron.git"
+        "url": "https://github.com/tada5hi/vitron.git",
+        "directory": "packages/vitron"
     },
     "scripts": {
         "build": "tsdown",
