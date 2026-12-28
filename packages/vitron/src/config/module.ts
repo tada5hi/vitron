@@ -18,7 +18,7 @@ export async function createConfig(directoryPath: string) : Promise<Config> {
 
     const input = await loadOptions(directoryPath);
 
-    instance = buildConfig(input);
+    instance = buildConfig({ rootPath: directoryPath, ...input });
 
     // find open port
     if (!instance.has('port')) {

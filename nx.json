@@ -1,21 +1,36 @@
 {
   "targetDefaults": {
-    "build": {
-      "dependsOn": [
-        "^build"
-      ]
-    }
-  },
-  "tasksRunnerOptions": {
-    "default": {
-      "runner": "nx/tasks-runners/default",
-      "options": {
-        "cacheableOperations": [
-          "build",
-          "lint",
-          "test"
+    "build": [
+      {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      {
+        "filter": {
+          "projects": [
+            "vitron"
+          ]
+        },
+        "cache": true,
+        "inputs": [
+          "default"
+        ],
+        "outputs": [
+          "{projectRoot}/dist",
+          "{projectRoot}/main",
+          "{projectRoot}/preload",
+          "{projectRoot}/renderer"
         ]
       }
+    ],
+    "test": {
+      "cache": true,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/examples/**/*"
+      ],
+      "outputs": []
     }
   },
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
@@ -24,7 +39,14 @@
       "{projectRoot}/**/*",
       "sharedGlobals"
     ],
-    "sharedGlobals": [],
+    "sharedGlobals": [
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/package-lock.json",
+      "{workspaceRoot}/tsconfig*.json",
+      {
+        "runtime": "node --version"
+      }
+    ],
     "production": [
       "default"
     ]

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { locateMany, read } from 'locter';
+import { locateMany, readAsModule } from 'locter';
 import { merge } from 'smob';
 import type { OptionsInput } from '../types';
 
@@ -15,15 +15,12 @@ export async function loadOptions(path?: string) : Promise<OptionsInput> {
     const fileInfos = await locateMany('vitron.config.{ts,cts,mts,cjs,mjs,js,json}', { cwd: path });
 
     for (const fileInfo of fileInfos) {
-        const data = await read(fileInfo);
+        const { default: options } = await readAsModule(fileInfo);
 
-        if (data.default) {
-            items.push(data.default);
-
-            continue;
+        // smob stops at the first empty source, so one would discard the remaining files.
+        if (options) {
+            items.push(options);
         }
-
-        items.push(data);
     }
 
     return merge({}, ...items);

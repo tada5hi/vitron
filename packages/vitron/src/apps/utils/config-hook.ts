@@ -1,5 +1,6 @@
 import { createMerger } from 'smob';
-import type { InlineConfig, UserConfig } from 'vite';
+import type { InlineConfig } from 'vite';
+import type { ConfigHook } from '../../config';
 
 // A value the hook passed through unchanged must not be merged with itself, which would register its plugins twice.
 const merge = createMerger({ strategy: (target, key, value) => (target[key] === value ? target : undefined) });
@@ -10,7 +11,7 @@ const merge = createMerger({ strategy: (target, key, value) => (target[key] === 
  */
 export function applyConfigHook(
     input: InlineConfig,
-    hook: ((config: InlineConfig) => UserConfig | void) | undefined,
+    hook: ConfigHook | undefined,
 ) : InlineConfig {
     if (!hook) {
         return input;

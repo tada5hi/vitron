@@ -10,6 +10,7 @@ README visuals live in `packages/vitron/assets/` and ship with the package; both
 | `src/config/` | Project configuration and framework detection |
 | `src/apps/dev.ts` | Own development startup, rebuild reactions and resource cleanup |
 | `src/apps/{main,preload,renderer}/` | Per-process Vite configuration, builds and the renderer development adapter |
+| `src/utils/log.ts` | Styled CLI messages; keep escape codes out of redirected output |
 | `src/core/` | Electron child-process handling and Vite watch hooks |
 | `src/exports/main/` | Load a development URL or serve packaged renderer files |
 | `src/exports/preload/` | Expose an explicit value through Electron's context bridge |
@@ -21,8 +22,8 @@ The package publishes the root CLI/library and `vitron/main`, `vitron/preload`, 
 
 Framework and custom renderer commands lead their own process group on POSIX, so terminal-generated signals never reach them; the CLI's signal handlers stop them, and stopping one signals its whole group. On abort the built-in Vite renderer calls the public `server.close()` synchronously, which removes Vite's SIGTERM callback before it can call `process.exit()`. The CLI registers its signal handlers before the session starts, so the abort lands first.
 
-The Nuxt example's Electron main process has a TypeScript config independent of Nuxt-generated renderer state. Main/preload builds externalize Electron and Node builtins, including `node:` names, and emit strict CommonJS; the shared config sets `output.strict` because Rolldown omits the directive by default. Renderer builds have their own framework configuration. Changes to shared configuration must work with all three examples.
+The Nuxt example's Electron main process has a TypeScript config independent of Nuxt-generated renderer state; its root config references the app, server, shared and node projects Nuxt generates in `src/renderer/.nuxt`. Main/preload builds externalize Electron and Node builtins, including `node:` names, and emit strict CommonJS; the shared config sets `output.strict` because Rolldown omits the directive by default. Renderer builds have their own framework configuration. Changes to shared configuration must work with all three examples. Continu silently drops values its validators reject, so options that must not fall back to a default have to throw before they reach it, as `parsePort` does.
 
-`serve()` uses the supplied port in development. In a packaged app it binds a loopback-only HTTP server to an OS-assigned port, loads its actual address, rejects startup/load failures and closes the server and its open connections with its window. Files come from `@routup/assets` on routup; the handler scans the directory at startup and serves only what it found. Vitron adds no path, range or header logic. Do not expose this local file server on external interfaces.
+`serve()` uses the supplied port in development. In a packaged app it binds a loopback-only HTTP server to an OS-assigned port, loads its actual address, rejects startup/load failures and closes the server and its open connections with its window. Files come from `@routup/assets` on routup; the handler scans the directory at startup and serves only what it found. Vitron adds no path, range or header logic. A response that takes longer than 30 seconds to prepare is answered with 408; streaming its body is not limited. Do not expose this local file server on external interfaces.
 
 The vanilla example exposes a narrow `ping()` preload API and registers its main-process handler before loading the renderer. Do not pass the entire `ipcRenderer` object through the bridge. Example product names must be plain desktop names, independent of scoped npm names, so macOS helper lookup resolves correctly.

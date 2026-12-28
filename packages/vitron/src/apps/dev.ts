@@ -14,6 +14,7 @@ import { buildPreloadConfig } from './preload';
 import { createRenderer } from './renderer';
 import { assertSupportedNext } from './renderer/next';
 import { clearBuildDirectory, createBuildDirectory } from './utils';
+import { logStep } from '../utils';
 
 export async function runDevelopmentSession(
     config: Config,
@@ -83,6 +84,7 @@ export async function runDevelopmentSession(
 
         cleanups.push(renderer.stop);
         await renderer.start(session);
+        logStep(`Loading renderer from http://localhost:${config.get('port')}`);
 
         cleanups.push(() => reactions);
         session.throwIfAborted();

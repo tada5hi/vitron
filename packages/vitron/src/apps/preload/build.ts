@@ -7,6 +7,7 @@
 
 import { build } from 'vite';
 import type { Config } from '../../config';
+import { logStep } from '../../utils';
 import { buildPreloadConfig } from './config';
 
 export async function buildPreloadApp(config: Config) {
@@ -15,6 +16,8 @@ export async function buildPreloadApp(config: Config) {
     if (!viteConfig) {
         return;
     }
+
+    logStep('Building preload script');
 
     if (viteConfig.build?.watch) {
         viteConfig.build.watch = null;

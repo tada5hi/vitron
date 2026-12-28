@@ -1,4 +1,10 @@
 {
   // https://nuxt.com/docs/guide/concepts/typescript
-  "extends": "./src/renderer/.nuxt/tsconfig.json"
+  "files": [],
+  "references": [
+    { "path": "./src/renderer/.nuxt/tsconfig.app.json" },
+    { "path": "./src/renderer/.nuxt/tsconfig.server.json" },
+    { "path": "./src/renderer/.nuxt/tsconfig.shared.json" },
+    { "path": "./src/renderer/.nuxt/tsconfig.node.json" }
+  ]
 }

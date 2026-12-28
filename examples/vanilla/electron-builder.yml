@@ -12,6 +12,8 @@ files:
       filter:
           - package.json
           - .vitron/**/*
+# Fail packaging instead of warning when a production dependency is not installed.
+allowMissingDependencies: false
 publish: null
 win:
     signtoolOptions:

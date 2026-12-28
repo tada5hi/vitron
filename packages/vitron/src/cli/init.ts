@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import type { Arguments, Argv, CommandModule } from 'yargs';
 import { createConfig } from '../config';
 import { ASSETS_PATH } from '../constants';
-import { ensureDirectoryExists } from '../utils';
+import { ensureDirectoryExists, logStep, logSuccess } from '../utils';
 
 import type { IInitArguments } from './types';
 
@@ -51,55 +51,50 @@ export class InitCommand implements CommandModule {
     }
 
     async handler(raw: Arguments) {
-        try {
-            const args: IInitArguments = raw as IInitArguments;
+        const args: IInitArguments = raw as IInitArguments;
 
-            // Project directory
-            let baseDirectoryPath = args.root || process.cwd();
+        // Project directory
+        let baseDirectoryPath = args.root || process.cwd();
 
-            if (!path.isAbsolute(baseDirectoryPath)) {
-                baseDirectoryPath = path.join(process.cwd(), args.root);
-            }
+        if (!path.isAbsolute(baseDirectoryPath)) {
+            baseDirectoryPath = path.join(process.cwd(), args.root);
+        }
 
-            // Config
-            const config = await createConfig(baseDirectoryPath);
+        // Config
+        const config = await createConfig(baseDirectoryPath);
 
-            const tplPath: string = path.join(ASSETS_PATH, 'templates');
+        const tplPath: string = path.join(ASSETS_PATH, 'templates');
 
-            const templateFiles = await getFiles(tplPath);
+        const templateFiles = await getFiles(tplPath);
 
-            for (const templateFile of templateFiles) {
-                const sourceFilePath = path.join(tplPath, templateFile);
+        for (const templateFile of templateFiles) {
+            const sourceFilePath = path.join(tplPath, templateFile);
 
-                const destinationFilePath = path.join(
-                    config.get('rootPath'),
-                    templateFile,
+            const destinationFilePath = path.join(
+                config.get('rootPath'),
+                templateFile,
+            );
+
+            const destinationDirectoryPath = path.dirname(destinationFilePath);
+
+            await ensureDirectoryExists(destinationDirectoryPath);
+
+            try {
+                await fs.promises.access(destinationFilePath, fs.constants.F_OK | fs.constants.R_OK);
+                logStep(`Kept ${templateFile}`);
+            } catch {
+                const content = await fs.promises.readFile(
+                    path.join(sourceFilePath),
+                    { encoding: 'utf-8' },
                 );
 
-                const destinationDirectoryPath = path.dirname(destinationFilePath);
-
-                await ensureDirectoryExists(destinationDirectoryPath);
-
-                try {
-                    await fs.promises.access(destinationFilePath, fs.constants.F_OK | fs.constants.R_OK);
-                } catch {
-                    const content = await fs.promises.readFile(
-                        path.join(sourceFilePath),
-                        { encoding: 'utf-8' },
-                    );
-
-                    await fs.promises.writeFile(
-                        destinationFilePath,
-                        content,
-                        { encoding: 'utf-8' },
-                    );
-                }
+                await fs.promises.writeFile(
+                    destinationFilePath,
+                    content,
+                    { encoding: 'utf-8' },
+                );
+                logSuccess(`Created ${templateFile}`);
             }
-        } catch (e) {
-            // eslint-disable-next-line no-console
-            console.log(e);
-
-            throw e;
         }
     }
 }
