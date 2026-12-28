@@ -52,7 +52,9 @@ npx vitron init
 npm install
 ```
 
-`init` creates missing scaffold files and keeps readable existing files. The scaffold includes `src/main`, `src/preload`, `src/renderer`, `package.json`, `vitron.config.js` and `electron-builder.yml`.
+`init` creates missing scaffold files and keeps readable existing files. The scaffold includes `src/main`, `src/preload`, `src/renderer`, `package.json`, `vitron.config.mjs`, `electron-builder.yml` and `.gitignore`. An existing `vitron.config.*` file is kept, whatever its extension.
+
+Replace the placeholder `homepage` and `author` in `package.json` before distributing your app. Linux `.deb` packages require a homepage and an author email.
 
 Keep your main, preload and renderer responsibilities separate. The [vanilla example](https://github.com/tada5hi/vitron/tree/master/examples/vanilla) shows a complete lifecycle and a narrow IPC bridge; the [Nuxt](https://github.com/tada5hi/vitron/tree/master/examples/nuxt) and [Next.js](https://github.com/tada5hi/vitron/tree/master/examples/next) examples supply a framework renderer.
 
@@ -239,6 +241,7 @@ The files land next to each build output, such as `.vitron/renderer/third-party-
 
 - **Static desktop renderer.** Packaged loading serves files; it does not start a framework SSR server.
 - **Framework versions matter.** Nuxt and Next are detected from the project's package manifest. Next.js 14 and newer are supported through static export (`output: 'export'`, `distDir: 'dist'`); older versions are rejected before the dev server or build starts, unless you set custom renderer commands.
+- **The scaffolded preload is sandboxed.** Electron's default sandbox stops preload scripts from requiring npm packages, and Vitron leaves everything in `dependencies` out of the bundle. List packages your preload imports under `devDependencies` so they are bundled, or set `sandbox: false` in `webPreferences`.
 - **Packaging stays yours.** Configure application identity, targets and signing in electron-builder. The repository examples derive `electronVersion` from the installed Electron package so hoisted workspaces package the correct runtime.
 - **Missing dependencies fail packaging.** The scaffold sets `allowMissingDependencies: false`, so electron-builder rejects a production dependency that is not installed instead of only warning. The option needs electron-builder 26.16 or newer; remove it from `electron-builder.yml` for older versions.
 - **Process boundaries stay explicit.** Expose application-specific preload functions and register their main-process handlers before window loading.

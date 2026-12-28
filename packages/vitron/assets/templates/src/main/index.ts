@@ -20,7 +20,6 @@ async function createWindow() {
         webPreferences: {
             preload: path.join(`${__dirname}/../preload/index.js`),
             devTools: true,
-            sandbox: false,
         },
     });
 

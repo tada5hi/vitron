@@ -67,11 +67,11 @@ src/
 └── renderer/
     ├── index.html     # The page inside the window
     └── main.ts        # Your UI code
-vitron.config.js       # Vitron development and build settings
+vitron.config.mjs      # Vitron development and build settings
 electron-builder.yml   # App identity and desktop packaging
 ```
 
-Run `npm run build` to build and package the app. Set your app name, application ID and packaging targets in `electron-builder.yml` before distributing it. See the [installation requirements](packages/vitron/README.md#installation) for supported Node.js versions and Electron peers.
+Run `npm run build` to build and package the app. Set your app name, application ID and packaging targets in `electron-builder.yml`, and your homepage and author in `package.json`, before distributing it. See the [installation requirements](packages/vitron/README.md#installation) for supported Node.js versions and Electron peers.
 
 ## Examples
 

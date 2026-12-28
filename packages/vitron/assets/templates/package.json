@@ -3,14 +3,19 @@
     "version": "1.0.0",
     "main": ".vitron/main/index.js",
     "description": "This is my first vitron app.",
+    "homepage": "https://example.com",
+    "author": {
+        "name": "Your Name",
+        "email": "you@example.com"
+    },
     "scripts": {
         "dev": "vitron dev",
         "build": "vitron build"
     },
     "license": "MIT",
     "devDependencies": {
-        "electron": "latest",
-        "vitron": "latest",
-        "electron-builder": "latest"
+        "electron": "^45.8.2",
+        "electron-builder": "^26.18.0",
+        "vitron": "latest"
     }
 }
