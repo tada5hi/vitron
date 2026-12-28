@@ -40,7 +40,7 @@ An Electron application has more than a renderer to build. Vitron connects the m
 | Production loading | Start a file server and manage its lifetime | `serve()` loads packaged files through a loopback server tied to the window |
 | Packaging | Run each process build, then the packager | `vitron build` builds the renderer, main and preload before electron-builder |
 
-<p align="center"><img src="packages/vitron/assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
+<p align="center"><img src="packages/vitron/assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files from localhost:3000, or another loopback port if 3000 is in use. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
 
 The same `serve()` call loads your renderer in development and in the packaged app. You keep your UI in the renderer, desktop operations in the main process, and the API between them in the preload script.
 

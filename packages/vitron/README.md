@@ -22,9 +22,9 @@ Keep the three Electron application processes in one development workflow while 
 | Renderer URLs | Branch between development and packaged loading yourself | `serve()` handles the two loading paths |
 | Desktop output | Coordinate builds and electron-builder | `vitron build` builds all three parts, then invokes the packager |
 
-<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
+<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files from localhost:3000, or another loopback port if 3000 is in use. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
 
-Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses a loopback-only HTTP server on an OS-assigned port, serves the renderer directory, and closes the server with its window.
+Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses a loopback-only HTTP server on `localhost:3000`, serves the renderer directory, and closes the server with its window. If port 3000 is in use, that window gets [another origin](#notes).
 
 ## Features
 
@@ -183,7 +183,7 @@ module.exports = {
 | --- | --- | --- |
 | `port` | A free port: `PORT` if available, else from `3000` | Renderer development port, an integer from 1 to 65535. The scaffold sets `9000`. `vitron dev` fails if a port you set is in use |
 | `rootPath` | Current directory | Base path for application files |
-| `buildDirectory` | `.vitron` | Generated application files |
+| `buildDirectory` | `.vitron` | Generated application files. Every `vitron dev` and `vitron build` clears its `main`, `preload` and `renderer` folders. Must be inside the project and apart from its source directories |
 | `mainDirectory` | `src/main` | Main entry directory |
 | `preloadDirectory` | `src/preload` | Optional preload entry directory |
 | `rendererDirectory` | `src/renderer` | Renderer source directory |
@@ -240,6 +240,10 @@ The files land next to each build output, such as `.vitron/renderer/third-party-
 ## Notes
 
 - **Static desktop renderer.** Packaged loading serves files; it does not start a framework SSR server.
+- **Browser storage needs a free port 3000.** `localStorage`, IndexedDB and cookies belong to the page's origin. A packaged app loads `http://localhost:3000` to keep them between launches. If the port is in use, for example by another Vitron app or a second window, that window loads `http://127.0.0.1` on a random port and starts with empty storage. Keep data you cannot lose in the main process.
+- **Renderer dependencies are bundled.** The built-in Vite renderer bundles everything it imports. Main and preload builds keep `dependencies` and `peerDependencies` external.
+- **External renderers have 60 seconds to answer.** `vitron dev` waits until a Nuxt, Next.js or custom renderer answers at `/`. Any status except 502, 503 and 504 counts as ready.
+- **The first main or preload build must succeed.** An error in it ends `vitron dev`; later errors keep it watching.
 - **Framework versions matter.** Nuxt and Next are detected from the project's package manifest. Next.js 14 and newer are supported through static export (`output: 'export'`, `distDir: 'dist'`); older versions are rejected before the dev server or build starts, unless you set custom renderer commands.
 - **The scaffolded preload is sandboxed.** Electron's default sandbox stops preload scripts from requiring npm packages, and Vitron leaves everything in `dependencies` out of the bundle. List packages your preload imports under `devDependencies` so they are bundled, or set `sandbox: false` in `webPreferences`.
 - **Packaging stays yours.** Configure application identity, targets and signing in electron-builder. The repository examples derive `electronVersion` from the installed Electron package so hoisted workspaces package the correct runtime.
