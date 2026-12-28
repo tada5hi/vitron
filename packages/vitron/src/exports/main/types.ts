@@ -9,7 +9,7 @@ export type ServeOptions = {
     /**
      * Directory where the render files are located.
      *
-     * default: .vitron/renderer
+     * default: .vitron/renderer in the application directory
      */
     directory?: string,
 

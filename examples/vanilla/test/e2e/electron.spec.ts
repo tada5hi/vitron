@@ -35,17 +35,61 @@ test('runs an unpacked production app without a development server', async ({ ex
     const { electron, page } = await example.startBuilt();
 
     expect(await electron.evaluate(({ app }) => app.isPackaged)).toBe(true);
-    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\//);
+    await expect(page).toHaveURL(/^http:\/\/vitron\.localhost\//);
     await expect(page.locator('#app')).toHaveText('Vitron is running. IPC response: pong');
 
-    const response = await page.request.get(new URL('/missing-renderer-file', page.url()).href);
+    expect(await page.evaluate(async () => (await fetch('/missing-renderer-file')).status)).toBe(404);
 
-    expect(response.status()).toBe(404);
+    expect(await page.evaluate(() => typeof crypto.subtle)).toBe('object');
 
     // Exercise forced teardown when an application prevents graceful quit.
     await electron.evaluate(({ app }) => {
         app.on('before-quit', (event) => event.preventDefault());
     });
+});
+
+test('keeps browser storage when a production app is launched again', async ({ example }) => {
+    const first = await example.startBuilt();
+
+    await first.page.evaluate(async () => {
+        localStorage.setItem('key', 'value');
+        document.cookie = 'token=secret; Secure; Max-Age=3600';
+        await new Promise((resolve, reject) => {
+            const request = indexedDB.open('database', 1);
+
+            request.onupgradeneeded = () => request.result.createObjectStore('store');
+            request.onerror = reject;
+            request.onsuccess = () => {
+                const transaction = request.result.transaction('store', 'readwrite');
+
+                transaction.objectStore('store').put('value', 'key');
+                transaction.oncomplete = resolve;
+                transaction.onerror = reject;
+            };
+        });
+    });
+    // Chromium writes cookies to disk with a delay.
+    await first.electron.evaluate(({ session }) => session.defaultSession.cookies.flushStore());
+
+    const { page } = await example.relaunchBuilt();
+
+    expect(await page.evaluate(async () => [
+        localStorage.getItem('key'),
+        document.cookie,
+        await new Promise((resolve, reject) => {
+            const request = indexedDB.open('database', 1);
+
+            // Without the first launch's data the store is missing.
+            request.onupgradeneeded = () => resolve(undefined);
+            request.onerror = reject;
+            request.onsuccess = () => {
+                const record = request.result.transaction('store').objectStore('store').get('key');
+
+                record.onsuccess = () => resolve(record.result);
+                record.onerror = reject;
+            };
+        }),
+    ])).toEqual(['value', 'token=secret', 'value']);
 });
 
 test('fails packaging when a production dependency is not installed', async ({ example }) => {

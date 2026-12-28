@@ -1,4 +1,5 @@
-import { get } from 'node:http';
+import { once } from 'node:events';
+import { request } from 'node:http';
 import type { BrowserWindow } from 'electron';
 import { defineCoreHandler } from 'routup';
 import {
@@ -11,7 +12,16 @@ import { serve } from '../../../src/exports/main/module';
 
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn(() => new Promise<Response>(() => {})) }));
 
-vi.mock('electron', () => ({ app: { isPackaged: true } }));
+const switches = vi.hoisted(() => new Map<string, string>());
+
+vi.mock('electron', () => ({
+    app: {
+        isPackaged: true,
+        isReady: () => false,
+        getAppPath: () => '.',
+        commandLine: { appendSwitch: (name: string, value: string) => switches.set(name, value), getSwitchValue: () => '' },
+    },
+}));
 vi.mock('@routup/assets', () => ({ createHandler: () => defineCoreHandler(() => lookup()) }));
 
 afterEach(() => {
@@ -19,38 +29,25 @@ afterEach(() => {
 });
 
 it('answers 408 when an asset lookup never resolves', async () => {
-    let close: (() => Promise<void>) | undefined;
-    let url = '';
+    await serve({ loadURL: async () => {} } as unknown as BrowserWindow, {});
 
-    await serve({
-        loadURL: async (value: string) => {
-            url = value;
-        },
-        on: (_event: string, listener: () => Promise<void>) => {
-            close = listener;
-        },
-    } as unknown as BrowserWindow, {});
+    const port = /127\.0\.0\.1:(\d+)/.exec(switches.get('host-resolver-rules')!)![1];
 
-    try {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-        const status = new Promise<number | undefined>((resolve, reject) => {
-            get(url, (response) => {
-                response.resume();
-                resolve(response.statusCode);
-            }).once('error', reject);
-        });
+    const outgoing = request({
+        host: '127.0.0.1', 
+        port, 
+        headers: { host: 'vitron.localhost' }, 
+        agent: false, 
+    }).end();
+    const answered = once(outgoing, 'response');
 
-        while (lookup.mock.calls.length === 0) {
-            await new Promise((resolve) => {
-                setImmediate(resolve);
-            });
-        }
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(30_000);
 
-        await vi.advanceTimersByTimeAsync(30_000);
+    const [response] = await answered;
 
-        expect(await status).toBe(408);
-    } finally {
-        await close?.();
-    }
+    response.resume();
+    expect(response.statusCode).toBe(408);
 });

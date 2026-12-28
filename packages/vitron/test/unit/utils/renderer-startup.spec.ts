@@ -178,6 +178,120 @@ it.each(['127.0.0.1', '::1'])('waits for an external renderer on %s to return a 
     }
 });
 
+it.each([200, 302, 401, 404, 500])('accepts an external renderer that answers %s', async (status) => {
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(new ChildProcess());
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status }));
+
+    try {
+        await renderer.start(AbortSignal.timeout(1000));
+
+        expect(renderer.up()).toBe(true);
+        expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+        await renderer.stop();
+    }
+});
+
+it('does not follow a redirect of an external renderer', async () => {
+    const port = await getRandomPort(HOST);
+    const unreachable = await getRandomPort(HOST);
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
+    const server = createServer((_request, response) => {
+        response.writeHead(302, { location: `http://${HOST}:${unreachable}/login` }).end();
+    });
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockImplementation(() => {
+        server.listen(port, HOST);
+
+        return new ChildProcess();
+    });
+
+    try {
+        await renderer.start(AbortSignal.timeout(2000));
+
+        expect(renderer.up()).toBe(true);
+    } finally {
+        await renderer.stop();
+        server.closeAllConnections();
+        await new Promise((resolve) => {
+            server.close(resolve);
+        });
+    }
+});
+
+it('names the last status when an external renderer never becomes ready', async () => {
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(new ChildProcess());
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 503 }));
+
+    const timeout = AbortSignal.timeout(250);
+
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout);
+
+    await expect(renderer.start()).rejects.toThrow('It last answered with status 503.');
+});
+
+it('ends an external renderer when the CLI exits without cleanup', async () => {
+    const port = await getRandomPort(HOST);
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
+    const before = process.listeners('exit');
+
+    // The server is a grandchild that ignores SIGTERM, as behind a shell or a Windows `.cmd` shim.
+    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(spawnLauncher(port, { ignoreSigterm: true }));
+
+    try {
+        await renderer.start();
+
+        const added = process.listeners('exit').filter((listener) => !before.includes(listener));
+
+        expect(added).toHaveLength(1);
+
+        // An exit handler may only do synchronous work.
+        added[0].call(process, 1);
+        await vi.waitFor(() => bindPort(port));
+    } finally {
+        await renderer.stop();
+    }
+
+    expect(process.listeners('exit')).toEqual(before);
+});
+
+it('drops the exit handler once a running external renderer has ended', async () => {
+    const port = await getRandomPort(HOST);
+    const before = process.listenerCount('exit');
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
+    const child = spawnExternalRenderer(port, 'short-lived');
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(child);
+
+    try {
+        await renderer.start();
+        expect(process.listenerCount('exit')).toBe(before + 1);
+
+        child.kill('SIGKILL');
+        await once(child, 'close');
+
+        // The system may give the process id to another program from here on.
+        expect(process.listenerCount('exit')).toBe(before);
+    } finally {
+        await renderer.stop();
+    }
+});
+
+it('drops the exit handler when an external renderer fails to start', async () => {
+    const before = process.listenerCount('exit');
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: await getRandomPort(HOST) }));
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockImplementation(() => spawn(process.execPath, ['-e', 'process.exit(3)'], { stdio: 'ignore' }));
+
+    await expect(renderer.start()).rejects.toThrow('exit code 3');
+    expect(process.listenerCount('exit')).toBe(before);
+});
+
 it('cleans up an external renderer when readiness fails so startup can retry', async () => {
     const failure = new Error('Renderer startup timed out');
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));

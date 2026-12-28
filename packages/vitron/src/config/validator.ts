@@ -11,7 +11,6 @@ import { inspect } from 'node:util';
 import { readSync } from 'locter';
 import { Container } from 'validup';
 import type { ValidatorContext, ValidatorFn } from 'validup';
-import { EnvironmentName } from '../constants';
 import {
     Framework,
     isPackageInfo,
@@ -31,16 +30,6 @@ function typeOf(type: 'string' | 'function') : ValidatorFn {
 
         return value;
     };
-}
-
-function validateEnv({ value }: ValidatorContext) {
-    const names : unknown[] = Object.values(EnvironmentName);
-
-    if (!names.includes(value)) {
-        throw new Error(`Expected one of ${names.join(', ')}, received ${inspect(value)}.`);
-    }
-
-    return value;
 }
 
 function resolveFramework(input: unknown, rootPath: string) : unknown {
@@ -81,7 +70,6 @@ export class OptionsValidator extends Container<Options> {
 
         const optional = { optional: true };
 
-        this.mount('env', optional, validateEnv);
         this.mount('port', optional, ({ value }) => parsePort(value));
         this.mount('rootPath', optional, typeOf('string'));
         this.mount('framework', optional, validateFramework);

@@ -44,7 +44,7 @@ it.each(['json', 'cjs', 'mjs', 'js', 'ts', 'cts', 'mts'])('discovers and loads a
     }
 });
 
-it('reads project dependencies for all process configurations', async () => {
+it('keeps project dependencies external in the main and preload builds only', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-apps-'));
 
     try {
@@ -56,15 +56,17 @@ it('reads project dependencies for all process configurations', async () => {
         }
 
         const config = buildConfig({ rootPath: root });
-        const configs = await Promise.all([
-            buildMainConfig(config),
-            buildPreloadConfig(config),
-            buildRendererConfig(config, EnvironmentName.PRODUCTION),
-        ]);
 
-        for (const appConfig of configs) {
+        for (const appConfig of [await buildMainConfig(config), await buildPreloadConfig(config)]) {
             expect(appConfig!.build!.rolldownOptions!.external).toEqual(expect.arrayContaining(['example', 'peer']));
         }
+
+        // A browser page cannot resolve a bare import, so the renderer has to bundle them.
+        const { external } = (await buildRendererConfig(config, EnvironmentName.PRODUCTION)).build!.rolldownOptions!;
+
+        expect(external).toContain('electron');
+        expect(external).not.toContain('example');
+        expect(external).not.toContain('peer');
     } finally {
         await rm(root, { recursive: true, force: true });
     }
@@ -174,7 +176,6 @@ it.each([0, -1, 9000.5, 65536, NaN, '9000'])('rejects port %s instead of falling
 
 it('reports every invalid option at once', () => {
     const input = {
-        env: 'staging',
         port: '9000',
         mainDirectory: 5,
         mainConfig: {},
@@ -182,20 +183,14 @@ it('reports every invalid option at once', () => {
     };
     let message = '';
 
-    // Vitest sets NODE_ENV, which wins over the option.
-    vi.stubEnv('NODE_ENV', undefined);
-
     try {
         buildConfig(input as any);
     } catch (error) {
         ({ message } = error as Error);
-    } finally {
-        vi.unstubAllEnvs();
     }
 
     expect(message.split('\n')).toEqual([
         'The configuration is invalid.',
-        "- env: Expected one of production, development, test, received 'staging'.",
         "- port: Invalid port '9000'. Use an integer between 1 and 65535.",
         "- framework: Expected nuxt or next with a version, received 'react@19.0.0'.",
         '- mainDirectory: Expected a string, received 5.',
@@ -211,14 +206,11 @@ it('resolves a relative root path', () => {
     expect(buildConfig({ rootPath: 'app' }).rootPath).toBe(path.resolve('app'));
 });
 
-it.each([
-    ['production', 'production'],
-    ['staging', undefined],
-])('reads NODE_ENV=%s as %s', (value, expected) => {
-    vi.stubEnv('NODE_ENV', value);
+it('defaults to production whatever NODE_ENV or the configuration says', () => {
+    vi.stubEnv('NODE_ENV', 'test');
 
     try {
-        expect(buildConfig({}).env).toBe(expected);
+        expect(buildConfig({ env: 'staging' } as any).env).toBe('production');
     } finally {
         vi.unstubAllEnvs();
     }

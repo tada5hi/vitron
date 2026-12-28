@@ -1,5 +1,5 @@
 {
-    "bootstrap-sha": "ff3ee2d15ae0f146402e4907d071a3c8bcb9b95c",
+    "bootstrap-sha": "ebef60ca6222fbdc471012b5b9aca785283b7708",
     "include-component-in-tag": false,
     "release-type": "node",
     "bump-minor-pre-major": true,
@@ -7,6 +7,9 @@
     "packages": {
         ".": {
             "component": "root"
+        },
+        "examples/next": {
+            "component": "examples-next"
         },
         "examples/nuxt": {
             "component": "examples-nuxt"
@@ -29,6 +32,7 @@
             "groupName": "main",
             "components": [
                 "root",
+                "examples-next",
                 "examples-nuxt",
                 "examples-vanilla",
                 "vitron"

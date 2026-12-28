@@ -6,6 +6,7 @@
  */
 
 import type { SpawnSyncOptions } from 'node:child_process';
+import path from 'node:path';
 import { defineCommand } from 'citty';
 import { spawnSync } from 'cross-spawn';
 import { buildMainApp } from '../apps/main';
@@ -45,7 +46,7 @@ export function defineBuildCommand() {
             const builderArgs : string[] = [];
 
             // Project directory
-            const rootPath = args.root || process.cwd();
+            const rootPath = path.resolve(args.root || process.cwd());
 
             builderArgs.push(...['--project', rootPath]);
 

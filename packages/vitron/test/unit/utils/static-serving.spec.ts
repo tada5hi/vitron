@@ -1,305 +1,299 @@
+import { once } from 'node:events';
 import {
     mkdir,
     mkdtemp,
     rm,
-    truncate,
     writeFile,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { request } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
 import path from 'node:path';
-import process from 'node:process';
-import type { IncomingMessage } from 'node:http';
-import { Server, get } from 'node:http';
+import { buffer } from 'node:stream/consumers';
 import type { BrowserWindow } from 'electron';
-import { expect, it, vi } from 'vitest';
-import { serve } from '../../../src/exports/main/module';
+import {
+    afterEach,
+    beforeEach,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
-vi.mock('electron', () => ({ app: { isPackaged: true } }));
+const { app, switches } = vi.hoisted(() => {
+    const values = new Map<string, string>();
 
-it('serves packaged renderer index, assets, MIME, HEAD and byte ranges', async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), 'vitron-renderer-'));
-    let close: (() => Promise<void>) | undefined;
-    let loaded: ((url: string) => void) | undefined;
-    const ready = new Promise<string>((resolve) => {
-        loaded = resolve;
-    });
-    const window = {
-        loadURL: async (url: string) => {
-            loaded?.(url);
-        },
-        on: (_event: string, listener: () => Promise<void>) => {
-            close = listener;
-        },
-    };
-
-    try {
-        await writeFile(path.join(directory, 'index.html'), '<h1>renderer</h1>');
-        await writeFile(path.join(directory, 'app.js'), 'window.ready = true;');
-        await mkdir(path.join(directory, 'about'));
-        await writeFile(path.join(directory, 'about/index.htm'), 'about');
-        await serve(window as unknown as BrowserWindow, { directory });
-
-        const url = await ready;
-
-        expect(new URL(url).hostname).toBe('127.0.0.1');
-
-        const page = await fetch(`${url}/`);
-        const index = await fetch(`${url}/index.html`);
-        const about = await fetch(`${url}/about`);
-        const head = await fetch(`${url}/app.js`, { method: 'HEAD' });
-        const range = await fetch(`${url}/app.js`, { headers: { Range: 'bytes=7-11' } });
-        const script = await fetch(`${url}/app.js`);
-        const cached = await fetch(`${url}/app.js`, { headers: { 'If-None-Match': script.headers.get('etag')! } });
-        const missing = await fetch(`${url}/missing.js`);
-
-        expect(page.status).toBe(200);
-        expect(await page.text()).toBe('<h1>renderer</h1>');
-        expect(page.headers.get('content-type')).toContain('text/html');
-        expect(await index.text()).toBe('<h1>renderer</h1>');
-        expect(await about.text()).toBe('about');
-        expect(script.status).toBe(200);
-        expect(script.headers.get('content-type')).toMatch(/(text|application)\/javascript/);
-        expect(head.status).toBe(200);
-        expect(head.headers.get('content-length')).toBe('20');
-        expect(await head.text()).toBe('');
-        expect(range.status).toBe(206);
-        expect(range.headers.get('content-range')).toBe('bytes 7-11/20');
-        expect(await range.text()).toBe('ready');
-        expect(await script.text()).toBe('window.ready = true;');
-        expect(script.headers.get('cache-control')).toBe('public,max-age=0,must-revalidate');
-        expect(cached.status).toBe(304);
-        expect(await cached.text()).toBe('');
-        expect(missing.status).toBe(404);
-
-        await close?.();
-
-        const rebound = new Server();
-
-        try {
-            await new Promise<void>((resolve, reject) => {
-                rebound.once('error', reject);
-                rebound.listen(Number(new URL(url).port), '127.0.0.1', resolve);
-            });
-        } finally {
-            rebound.close();
-        }
-    } finally {
-        await close?.();
-        await rm(directory, { recursive: true, force: true });
-    }
-});
-
-it('ignores unsupported range forms instead of returning incorrect partial bytes', async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), 'vitron-range-'));
-    let close: (() => Promise<void>) | undefined;
-    let url = '';
-    const window = {
-        loadURL: async (value: string) => {
-            url = value;
-        },
-        on: (_event: string, listener: () => Promise<void>) => {
-            close = listener;
+    return {
+        switches: values,
+        app: {
+            isPackaged: true,
+            isReady: () => false,
+            getAppPath: () => '',
+            commandLine: {
+                appendSwitch: (name: string, value: string) => values.set(name, value),
+                getSwitchValue: (name: string) => values.get(name) ?? '',
+            },
         },
     };
-
-    try {
-        await writeFile(path.join(directory, 'asset.txt'), '0123456789');
-        await serve(window as unknown as BrowserWindow, { directory });
-
-        const suffix = await fetch(`${url}/asset.txt`, { headers: { Range: 'bytes=-3' } });
-
-        expect(suffix.status).toBe(206);
-        expect(suffix.headers.get('content-range')).toBe('bytes 7-9/10');
-        expect(await suffix.text()).toBe('789');
-
-        const multiple = await fetch(`${url}/asset.txt`, { headers: { Range: 'bytes=0-1,8-9' } });
-
-        expect(multiple.status).toBe(200);
-        expect(multiple.headers.get('content-range')).toBeNull();
-        expect(await multiple.text()).toBe('0123456789');
-    } finally {
-        await close?.();
-        await rm(directory, { recursive: true, force: true });
-    }
 });
 
-// Use raw HTTP paths so URL normalization cannot hide traversal attempts.
-async function status(url: string, requestPath: string): Promise<number | undefined> {
-    return new Promise((resolve, reject) => {
-        const request = get(url, { path: requestPath }, (response) => {
-            response.resume();
-            response.once('end', () => resolve(response.statusCode));
-        });
+vi.mock('electron', () => ({ app }));
 
-        request.once('error', reject);
-    });
+let root: string;
+
+beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitron-renderer-'));
+    vi.spyOn(app, 'getAppPath').mockReturnValue(root);
+    // The module starts its server while it loads, as an application does once per launch.
+    vi.resetModules();
+    switches.clear();
+});
+
+afterEach(async () => {
+    vi.restoreAllMocks();
+    app.isPackaged = true;
+    await rm(root, { recursive: true, force: true });
+});
+
+async function write(files: Record<string, string>) {
+    for (const [name, content] of Object.entries(files)) {
+        await mkdir(path.dirname(path.join(root, name)), { recursive: true });
+        await writeFile(path.join(root, name), content);
+    }
 }
 
-it('confines packaged file requests to visible files inside the renderer directory', async () => {
-    const parent = await mkdtemp(path.join(tmpdir(), 'vitron-confined-'));
-    const directory = path.join(parent, 'renderer');
-    let close: (() => Promise<void>) | undefined;
-    let url = '';
-    const window = {
-        loadURL: async (value: string) => {
-            url = value;
-        },
-        on: (_event: string, listener: () => Promise<void>) => {
-            close = listener;
-        },
+function createWindow() {
+    const loadURL = vi.fn<(url: string) => Promise<void>>(async () => {});
+
+    return { window: { loadURL } as unknown as BrowserWindow, loadURL };
+}
+
+function getPort() {
+    return Number(/^MAP vitron\.localhost 127\.0\.0\.1:(\d+)/.exec(switches.get('host-resolver-rules') ?? '')?.[1]);
+}
+
+type Init = { method?: string, headers?: Record<string, string> };
+
+// Reaches the server the way Chromium does. Unlike fetch(), it sends the path as given.
+async function send(url: string, file: string, { method = 'GET', headers = {} }: Init = {}) {
+    const outgoing = request({
+        host: '127.0.0.1',
+        port: getPort(),
+        path: file,
+        method,
+        headers: { host: new URL(url).host, ...headers },
+        agent: false,
+    }).end();
+    const [response] = await once(outgoing, 'response');
+
+    return {
+        status: response.statusCode as number,
+        headers: response.headers as IncomingHttpHeaders,
+        text: (await buffer(response)).toString(),
     };
+}
 
-    try {
-        await mkdir(directory);
-        await mkdir(`${directory}-private`);
-        await mkdir(path.join(directory, '.hidden'));
-        await mkdir(path.join(directory, '.well-known'));
-        await writeFile(path.join(directory, 'index.html'), 'safe');
-        await writeFile(path.join(directory, '.secret'), 'hidden');
-        await writeFile(path.join(directory, '.hidden/token'), 'hidden');
-        await writeFile(path.join(directory, '.well-known/asset'), 'public');
-        await writeFile(path.join(parent, 'secret.txt'), 'outside');
-        await writeFile(path.join(`${directory}-private`, 'secret.txt'), 'sibling');
-        await serve(window as unknown as BrowserWindow, { directory });
+async function open(directory?: string) {
+    const { serve } = await import('../../../src/exports/main/module');
+    const { window, loadURL } = createWindow();
 
-        // The HTTP adapter refuses dot segments before any file is looked up.
-        expect(await status(url, '/../secret.txt')).toBe(400);
-        expect(await status(url, '/%2e%2e/secret.txt')).toBe(400);
+    await serve(window, { directory: directory && path.join(root, directory) });
 
-        for (const requestPath of [
-            '/%2e%2e%2fsecret.txt',
-            '/..%5csecret.txt',
-            '/%2e%2e%2frenderer-private%2fsecret.txt',
-            '/.secret',
-            '/%2ehidden/token',
-            '/%00',
-            '/%zz',
-            '/missing.js',
-        ]) {
-            expect(await status(url, requestPath), requestPath).toBe(404);
-        }
+    const url = loadURL.mock.calls[0][0];
 
-        expect(await status(url, '/index.html')).toBe(200);
-        expect(await status(url, '/.well-known/asset')).toBe(200);
-    } finally {
-        await close?.();
-        await rm(parent, { recursive: true, force: true });
-    }
-});
+    return { url, get: (file: string, init?: Init) => send(url, file, init) };
+}
 
-it('releases a stalled transfer and stops serving when the window closes', async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), 'vitron-stream-'));
-    let close: (() => Promise<void>) | undefined;
-    let url = '';
-    let response: IncomingMessage | undefined;
-    const window = {
-        loadURL: async (value: string) => {
-            url = value;
-        },
-        on: (_event: string, listener: () => Promise<void>) => {
-            close = listener;
-        },
-    };
-
-    try {
-        await writeFile(path.join(directory, 'large.bin'), '');
-        await truncate(path.join(directory, 'large.bin'), 32 * 1024 * 1024);
-        await serve(window as unknown as BrowserWindow, { directory });
-        response = await new Promise<IncomingMessage>((resolve, reject) => {
-            get(`${url}/large.bin`, resolve).once('error', reject);
-        });
-        response.pause();
-
-        expect(response.statusCode).toBe(200);
-
-        const released = new Promise<void>((resolve) => {
-            response!.once('error', () => undefined);
-            response!.once('close', () => resolve());
-        });
-
-        await close?.();
-        response.resume();
-        await released;
-
-        expect(response.complete).toBe(false);
-
-        await expect(fetch(`${url}/large.bin`)).rejects.toThrow();
-    } finally {
-        response?.destroy();
-        await close?.();
-        await rm(directory, { recursive: true, force: true });
-    }
-});
-
-it('answers requests with a server error and no unhandled rejection when the renderer directory is missing', async () => {
-    const parent = await mkdtemp(path.join(tmpdir(), 'vitron-missing-'));
-    const unhandled = vi.fn();
-    let close: (() => Promise<void>) | undefined;
-    let url = '';
-    const window = {
-        loadURL: async (value: string) => {
-            url = value;
-        },
-        on: (_event: string, listener: () => Promise<void>) => {
-            close = listener;
-        },
-    };
-
-    process.on('unhandledRejection', unhandled);
-
-    try {
-        await serve(window as unknown as BrowserWindow, { directory: path.join(parent, 'missing') });
-
-        expect(await status(url, '/index.html')).toBe(500);
-        await new Promise((resolve) => {
-            setTimeout(resolve, 50);
-        });
-        expect(unhandled).not.toHaveBeenCalled();
-    } finally {
-        process.off('unhandledRejection', unhandled);
-        await close?.();
-        await rm(parent, { recursive: true, force: true });
-    }
-});
-
-it('rejects startup when the local renderer server cannot listen', async () => {
-    const failure = new Error('listen failed');
-    const listen = vi.spyOn(Server.prototype, 'listen').mockImplementationOnce(function(this: Server) {
-        queueMicrotask(() => this.emit('error', failure));
-
-        return this;
+it('serves the renderer index, assets, MIME, HEAD and byte ranges', async () => {
+    await write({
+        '.vitron/renderer/index.html': '<h1>renderer</h1>',
+        '.vitron/renderer/app.js': 'window.ready = true;',
+        '.vitron/renderer/about/index.htm': 'about',
     });
-    let onClose: (() => Promise<void>) | undefined;
-    const window = {
-        on: (_event: string, listener: () => Promise<void>) => {
-            onClose = listener;
-        },
-        loadURL: vi.fn(),
-    };
 
-    try {
-        await expect(serve(window as unknown as BrowserWindow, { directory: '.' })).rejects.toThrow('listen failed');
-        expect(window.loadURL).not.toHaveBeenCalled();
-        expect(onClose).toBeTypeOf('function');
-        await onClose?.();
-    } finally {
-        listen.mockRestore();
+    const { url, get } = await open('.vitron/renderer');
+
+    expect(url).toBe('http://vitron.localhost/');
+
+    const page = await get('/');
+
+    expect(page.status).toBe(200);
+    expect(page.text).toBe('<h1>renderer</h1>');
+    expect(page.headers['content-type']).toContain('text/html');
+    expect((await get('/index.html')).text).toBe('<h1>renderer</h1>');
+    expect((await get('/about')).text).toBe('about');
+
+    const script = await get('/app.js');
+
+    expect(script.status).toBe(200);
+    expect(script.headers['content-type']).toMatch(/(text|application)\/javascript/);
+    expect(script.text).toBe('window.ready = true;');
+
+    const head = await get('/app.js', { method: 'HEAD' });
+
+    expect(head.status).toBe(200);
+    expect(head.headers['content-length']).toBe('20');
+
+    const range = await get('/app.js', { headers: { Range: 'bytes=7-11' } });
+
+    expect(range.status).toBe(206);
+    expect(range.headers['content-range']).toBe('bytes 7-11/20');
+    expect(range.text).toBe('ready');
+
+    const several = await get('/app.js', { headers: { Range: 'bytes=0-1,8-9' } });
+
+    expect(several.status).toBe(200);
+    expect(several.text).toBe('window.ready = true;');
+    expect((await get('/missing.js')).status).toBe(404);
+});
+
+it('serves .vitron/renderer of the application by default', async () => {
+    await write({ '.vitron/renderer/index.html': 'default directory' });
+
+    const { url, get } = await open();
+
+    expect(url).toBe('http://vitron.localhost/');
+    expect((await get('/')).text).toBe('default directory');
+});
+
+it('shares one origin between windows of the same directory', async () => {
+    await write({ '.vitron/renderer/index.html': 'shared' });
+
+    const first = await open('.vitron/renderer');
+    const second = await open('.vitron/renderer/');
+
+    expect(second.url).toBe(first.url);
+    expect((await second.get('/')).text).toBe('shared');
+});
+
+it('gives every directory its own origin, whatever the order', async () => {
+    await write({
+        '.vitron/renderer/index.html': 'main',
+        'windows/Settings Page/index.html': 'settings',
+    });
+
+    const settings = await open('windows/Settings Page');
+    const main = await open('.vitron/renderer');
+
+    expect(settings.url).toBe('http://windows-settings-page.vitron.localhost/');
+    expect(main.url).toBe('http://vitron.localhost/');
+    expect((await settings.get('/')).text).toBe('settings');
+    expect((await main.get('/')).text).toBe('main');
+});
+
+it('rejects two directories that would share an origin', async () => {
+    await write({ 'a/b/index.html': 'first', 'a-b/index.html': 'second' });
+
+    await open('a/b');
+    await expect(open('a-b')).rejects.toThrow('http://a-b.vitron.localhost/');
+});
+
+it('confines requests to visible files inside the renderer directory', async () => {
+    await write({
+        'secret.txt': 'outside',
+        'renderer-private/secret.txt': 'sibling',
+        'renderer/index.html': 'safe',
+        'renderer/.secret': 'hidden',
+        'renderer/.hidden/token': 'hidden',
+        'renderer/.well-known/asset': 'public',
+    });
+
+    const { get } = await open('renderer');
+
+    for (const file of [
+        '/../secret.txt',
+        '/%2e%2e/secret.txt',
+        '/%2e%2e%2fsecret.txt',
+        '/..%5csecret.txt',
+        '/%2e%2e%2frenderer-private%2fsecret.txt',
+        '/.secret',
+        '/%2ehidden/token',
+        '/%00',
+        '/%zz',
+    ]) {
+        expect([400, 404], file).toContain((await get(file)).status);
+    }
+
+    expect((await get('/index.html')).status).toBe(200);
+    expect((await get('/.well-known/asset')).status).toBe(200);
+});
+
+it('answers with a server error when the renderer directory is missing', async () => {
+    const { get } = await open('missing');
+
+    expect((await get('/index.html')).status).toBe(500);
+});
+
+it('answers only for its own address', async () => {
+    await write({ '.vitron/renderer/index.html': 'renderer' });
+
+    const { get } = await open();
+
+    // A page in a browser can reach the port, but not with the address of the renderer.
+    for (const host of [`127.0.0.1:${getPort()}`, `vitron.localhost:${getPort()}`, 'example.com']) {
+        expect((await get('/', { headers: { host } })).status, host).toBe(404);
     }
 });
 
-it('closes the local server when the renderer fails to load', async () => {
-    const close = vi.spyOn(Server.prototype, 'close');
-    const window = {
-        on: vi.fn(),
-        loadURL: vi.fn(async () => {
-            throw new Error('load failed');
-        }),
-    };
+it('listens on the loopback address alone', async () => {
+    await open();
 
-    try {
-        await expect(serve(window as unknown as BrowserWindow, { directory: '.' })).rejects.toThrow('load failed');
-        expect(close).toHaveBeenCalledOnce();
-    } finally {
-        close.mockRestore();
+    const external = Object.values(networkInterfaces()).flat().find((address) => address?.family === 'IPv4' && !address.internal);
+
+    if (!external) {
+        return;
     }
+
+    const outgoing = request({
+        host: external.address, 
+        port: getPort(), 
+        timeout: 1000, 
+    });
+
+    outgoing.on('timeout', () => outgoing.destroy(new Error('timeout')));
+    await expect(once(outgoing.end(), 'response')).rejects.toThrow();
+});
+
+it('makes Chromium check for a new version of every file', async () => {
+    await write({ '.vitron/renderer/index.html': 'renderer' });
+
+    const { get } = await open();
+
+    // The origin outlives an update of the application, and so does Chromium's cache.
+    expect((await get('/')).headers['cache-control']).toBe('public,max-age=0,must-revalidate');
+});
+
+it('puts its resolver rules before those of the application', async () => {
+    // Chromium uses the first match, and this one would send the renderer to port 80.
+    switches.set('host-resolver-rules', 'MAP *.localhost 127.0.0.1');
+    await open();
+
+    expect(switches.get('host-resolver-rules')).toMatch(/^MAP vitron\.localhost 127\.0\.0\.1:\d+,MAP \*\.vitron\.localhost 127\.0\.0\.1:\d+,MAP \*\.localhost 127\.0\.0\.1$/);
+});
+
+it('rejects when it was imported after the app is ready', async () => {
+    vi.spyOn(app, 'isReady').mockReturnValue(true);
+
+    await expect(open()).rejects.toThrow('Import vitron/main at the top of your main entry');
+    expect(switches.size).toBe(0);
+});
+
+it('rejects when the page fails to load', async () => {
+    const { serve } = await import('../../../src/exports/main/module');
+    const { window, loadURL } = createWindow();
+
+    loadURL.mockRejectedValueOnce(new Error('load failed'));
+
+    await expect(serve(window, { directory: root })).rejects.toThrow('load failed');
+});
+
+it('loads the development server while the app is not packaged', async () => {
+    app.isPackaged = false;
+
+    const { serve } = await import('../../../src/exports/main/module');
+    const { window, loadURL } = createWindow();
+
+    await serve(window, { port: 4000 });
+
+    expect(loadURL).toHaveBeenCalledExactlyOnceWith('http://localhost:4000');
+    expect(switches.size).toBe(0);
 });

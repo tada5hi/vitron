@@ -6,11 +6,10 @@
  */
 
 import path from 'node:path';
-import { merge } from 'smob';
+import { EnvironmentName } from '../../constants';
 import { detectFrameworkSync } from '../../utils';
 import type { Config, OptionsInput } from '../types';
 import { OptionsValidator } from '../validator';
-import { extractConfigFromEnv } from './env';
 
 const validator = new OptionsValidator();
 
@@ -37,8 +36,9 @@ function validate(input: Record<string, any>) : Config {
 }
 
 export function buildConfig(input: OptionsInput) : Config {
-    const config = validate(merge(extractConfigFromEnv(), input));
+    const config = validate(input);
 
+    config.env = EnvironmentName.PRODUCTION;
     config.rootPath = path.resolve(config.rootPath);
     config.framework ??= detectFrameworkSync(config.rootPath);
 

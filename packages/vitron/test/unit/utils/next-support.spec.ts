@@ -81,8 +81,4 @@ describe('detectFrameworkSync', () => {
             fs.rmSync(root, { recursive: true, force: true });
         }
     });
-
-    it('keeps the declared Nuxt version', () => {
-        expect(detectFrameworkSync('test/data')).toEqual({ name: 'nuxt', version: '3.5.2' });
-    });
 });

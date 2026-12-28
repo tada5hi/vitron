@@ -22,9 +22,9 @@ Keep the three Electron application processes in one development workflow while 
 | Renderer URLs | Branch between development and packaged loading yourself | `serve()` handles the two loading paths |
 | Desktop output | Coordinate builds and electron-builder | `vitron build` builds all three parts, then invokes the packager |
 
-<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
+<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files from the private address vitron.localhost, whichever port is free. Both paths load the BrowserWindow."></p>
 
-Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses a loopback-only HTTP server on an OS-assigned port, serves the renderer directory, and closes the server with its window.
+Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses the address `http://vitron.localhost`, which exists only inside your app. Vitron serves the renderer directory on a free loopback port and tells Chromium to find the address there. The port may change on every launch, but it is not part of the address, so any number of apps can run at once, and cookies, `localStorage` and IndexedDB persist if the window's session does, as the default session and `persist:` partitions do. Chromium treats the address as a secure context.
 
 ## Features
 
@@ -107,7 +107,7 @@ export async function loadRenderer(window: BrowserWindow) {
 }
 ```
 
-Vitron builds the main process as CommonJS. The directory above is relative to the compiled main entry. `directory` chooses the packaged files; `port` is used only in development. `serve()` rejects when server startup or window loading fails.
+Vitron builds the main process as CommonJS. The directory above is relative to the compiled main entry. `directory` chooses the packaged files; `port` is used only in development. `serve()` rejects when the window fails to load.
 
 ### Preload
 
@@ -183,7 +183,7 @@ module.exports = {
 | --- | --- | --- |
 | `port` | A free port: `PORT` if available, else from `3000` | Renderer development port, an integer from 1 to 65535. The scaffold sets `9000`. `vitron dev` fails if a port you set is in use |
 | `rootPath` | Current directory | Base path for application files |
-| `buildDirectory` | `.vitron` | Generated application files |
+| `buildDirectory` | `.vitron` | Generated application files. Every `vitron dev` and `vitron build` clears its `main`, `preload` and `renderer` folders. Must be inside the project and apart from its source directories |
 | `mainDirectory` | `src/main` | Main entry directory |
 | `preloadDirectory` | `src/preload` | Optional preload entry directory |
 | `rendererDirectory` | `src/renderer` | Renderer source directory |
@@ -240,6 +240,14 @@ The files land next to each build output, such as `.vitron/renderer/third-party-
 ## Notes
 
 - **Static desktop renderer.** Packaged loading serves files; it does not start a framework SSR server.
+- **Packaged pages have the origin `http://vitron.localhost` by default.** Allow it in the CORS settings of a backend your page calls. A `directory` other than `.vitron/renderer` gets an origin named after its path in the app, for example `http://windows-settings.vitron.localhost`, with storage of its own. Characters other than letters and digits become `-`, so `a/b` and `a-b` would share an origin and its storage: `serve()` rejects the second one. Apps built with Vitron 2 used `http://127.0.0.1`, so cookies they saved are not carried over to version 3.
+- **Import `vitron/main` at the top of your main entry.** Chromium reads the address rule once, when the app gets ready. `serve()` rejects in a packaged app if the import came later.
+- **Setting `host-resolver-rules` yourself replaces Vitron's rule.** Set the switch before importing `vitron/main`, which adds to it, or include its current value.
+- **Keep loopback addresses out of a proxy.** Chromium bypasses proxies for them by default. A session with the proxy bypass rule `<-loopback>` cannot load the renderer.
+- **Other programs on the computer can read the renderer files.** The server listens on `127.0.0.1` only and serves nothing else, so keep secrets out of the renderer. Mac App Store builds need the `com.apple.security.network.server` entitlement.
+- **Renderer dependencies are bundled.** The built-in Vite renderer bundles the project dependencies it imports; only Electron's own modules stay external. Main and preload builds keep `dependencies` and `peerDependencies` external.
+- **External renderers have 60 seconds to answer.** `vitron dev` waits until a Nuxt, Next.js or custom renderer answers at `/`. Any status except 502, 503 and 504 counts as ready.
+- **The first main or preload build must succeed.** An error in it ends `vitron dev`; later errors keep it watching.
 - **Framework versions matter.** Nuxt and Next are detected from the project's package manifest. Next.js 14 and newer are supported through static export (`output: 'export'`, `distDir: 'dist'`); older versions are rejected before the dev server or build starts, unless you set custom renderer commands.
 - **The scaffolded preload is sandboxed.** Electron's default sandbox stops preload scripts from requiring npm packages, and Vitron leaves everything in `dependencies` out of the bundle. List packages your preload imports under `devDependencies` so they are bundled, or set `sandbox: false` in `webPreferences`.
 - **Packaging stays yours.** Configure application identity, targets and signing in electron-builder. The repository examples derive `electronVersion` from the installed Electron package so hoisted workspaces package the correct runtime.

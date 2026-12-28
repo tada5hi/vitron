@@ -219,3 +219,35 @@ it('exits nonzero after initial main compilation fails without launching Electro
         await removeRoot(root);
     }
 });
+
+it('exits after Electron quits although a plugin left a timer running', { timeout: 15_000 }, async ({ skip }) => {
+    skip(process.platform === 'win32', 'The Electron stand-in is a shell script.');
+
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-open-handle-'));
+
+    try {
+        await mkdir(path.join(root, 'src/main'), { recursive: true });
+        await mkdir(path.join(root, 'src/renderer'), { recursive: true });
+        await mkdir(path.join(root, 'bin'));
+        await writeFile(path.join(root, 'bin/electron'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+        await writeFile(path.join(root, 'package.json'), '{"name":"open-handle","type":"module"}');
+        await writeFile(path.join(root, 'src/main/index.ts'), 'export const value = 1;');
+        await writeFile(path.join(root, 'src/renderer/index.html'), '<h1>renderer</h1>');
+        await writeFile(
+            path.join(root, 'vitron.config.mjs'),
+            "export default { rendererConfig: () => ({ plugins: [{ name: 'timer', configureServer() { setInterval(() => {}, 1000); } }] }) };",
+        );
+
+        const result = spawnSync(process.execPath, [cliPath, 'dev', '--root', root], {
+            cwd: root,
+            encoding: 'utf8',
+            timeout: 10_000,
+            env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}` },
+        });
+
+        expect(result.error).toBeUndefined();
+        expect(result.status, result.stderr).toBe(0);
+    } finally {
+        await removeRoot(root);
+    }
+});

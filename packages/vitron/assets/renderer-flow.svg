@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="350" viewBox="0 0 960 350" role="img" aria-labelledby="vitron-flow-title vitron-flow-desc">
 <title id="vitron-flow-title">One renderer loader, two environments</title>
-<desc id="vitron-flow-desc">The Electron main process calls serve. During development it loads localhost at the supplied port. In a packaged app it serves renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow; the packaged server closes with its window.</desc>
+<desc id="vitron-flow-desc">The Electron main process calls serve. During development it loads localhost at the supplied port. In a packaged app it serves renderer files from the private address vitron.localhost, whichever port is free. Both paths load the BrowserWindow.</desc>
 <style>
 :root{--paper:#eff6f8;--panel:#fff;--ink:#17384a;--muted:#4d6675;--line:#b3c8d1;--main:#e05a3b;--renderer:#24526a}
 @media(prefers-color-scheme:dark){:root{--paper:#13232d;--panel:#1d3441;--ink:#eaf4f7;--muted:#b5cad3;--line:#547484;--main:#ff8468;--renderer:#6fbdd2}}
@@ -16,7 +16,7 @@ text{font-family:system-ui,sans-serif;fill:var(--ink)}.small{font-size:15px;fill
 <rect class="card" x="303" y="67" width="320" height="99" rx="12"/>
 <text class="label" x="323" y="100">Development</text><text class="small" x="323" y="126">http://localhost:PORT</text><text class="small" x="323" y="149">Load the running renderer server</text>
 <rect class="card" x="303" y="204" width="320" height="111" rx="12"/>
-<text class="label" x="323" y="237">Packaged application</text><text class="small" x="323" y="264">Renderer files → 127.0.0.1:assigned-port</text><text class="small" x="323" y="289">Server closes with its window</text>
+<text class="label" x="323" y="237">Packaged application</text><text class="small" x="323" y="264">Renderer files → vitron.localhost</text><text class="small" x="323" y="289">Fixed address, any free port</text>
 <path class="arrow" d="M623 116H663V181H698"/><path class="arrow join" d="M623 259H663V181"/>
 <rect class="card" x="706" y="113" width="224" height="135" rx="12"/>
 <path d="M707 145H929" stroke="var(--line)"/><circle cx="724" cy="129" r="4" fill="var(--main)"/><circle cx="738" cy="129" r="4" fill="var(--renderer)"/>

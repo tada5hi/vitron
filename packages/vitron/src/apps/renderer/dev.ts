@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { connect } from 'node:net';
@@ -32,6 +33,9 @@ function killProcess(child: ChildProcess) {
     child.kill();
 }
 
+// Answers of a renderer or its proxy that is still warming up. Any other one, an error page included, is worth showing.
+const WARMING_UP = [502, 503, 504];
+
 type GroupState = 'alive' | 'gone' | 'zombie';
 
 function signalGroup(pid: number, signal: NodeJS.Signals | 0) : GroupState {
@@ -53,6 +57,41 @@ function signalGroup(pid: number, signal: NodeJS.Signals | 0) : GroupState {
 
         throw error;
     }
+}
+
+/**
+ * A crashing CLI skips the session cleanup, and its renderer would outlive it.
+ * An exit handler cannot wait for a graceful end, so this kills right away.
+ */
+function terminateOnExit(child: ChildProcess) : () => void {
+    const { pid } = child;
+
+    const onExit = () => {
+        if (!pid) {
+            return;
+        }
+
+        if (process.platform === 'win32') {
+            spawnSync('taskkill', ['/pid', `${pid}`, '/T', '/F'], { stdio: 'ignore' });
+        } else {
+            signalGroup(pid, 'SIGKILL');
+        }
+    };
+
+    const remove = () => {
+        process.off('exit', onExit);
+    };
+
+    process.once('exit', onExit);
+
+    // The system may reuse the id of an ended process. On POSIX, workers left in the group still reserve it.
+    child.once('exit', () => {
+        if (!pid || process.platform === 'win32' || signalGroup(pid, 0) === 'gone') {
+            remove();
+        }
+    });
+
+    return remove;
 }
 
 // Renderer children lead their own process group on POSIX, so a shell launcher's workers are signalled with it.
@@ -148,6 +187,7 @@ export function createRenderer(config: Config) : RendererProcess {
     let viteConfig : UserConfig | undefined;
     let viteServer: ViteDevServer | undefined;
     let removeAbortListener: (() => void) | undefined;
+    let removeExitListener: (() => void) | undefined;
 
     const waitForProcess = async (child: ChildProcess, signal?: AbortSignal) : Promise<void> => {
         const url = `http://localhost:${config.port}`;
@@ -157,6 +197,8 @@ export function createRenderer(config: Config) : RendererProcess {
             AbortSignal.timeout(60_000),
             ...(signal ? [signal] : []),
         ]);
+        let lastStatus : number | undefined;
+
         const onError = (error: Error) => launch.abort(error);
         const onExit = (code: number | null, exitSignal: NodeJS.Signals | null) => {
             const status = code === null ? `signal ${exitSignal}` : `exit code ${code}`;
@@ -174,13 +216,15 @@ export function createRenderer(config: Config) : RendererProcess {
 
         try {
             for (;;) {
-                const response = await fetch(url, { signal: waiting }).catch(() => undefined);
+                const response = await fetch(url, { signal: waiting, redirect: 'manual' }).catch(() => undefined);
 
                 await response?.body?.cancel();
 
                 waiting.throwIfAborted();
 
-                if (response?.ok) {
+                lastStatus = response?.status ?? lastStatus;
+
+                if (response && !WARMING_UP.includes(response.status)) {
                     child.off('error', onError);
                     ignoreExit();
 
@@ -202,7 +246,9 @@ export function createRenderer(config: Config) : RendererProcess {
                 throw launch.signal.reason;
             }
 
-            throw new Error(`Timed out waiting for the renderer at ${url}.`, { cause: error });
+            const answer = lastStatus ? ` It last answered with status ${lastStatus}.` : '';
+
+            throw new Error(`Timed out waiting for the renderer at ${url}.${answer}`, { cause: error });
         }
     };
 
@@ -262,7 +308,16 @@ export function createRenderer(config: Config) : RendererProcess {
         const child = spawnRendererProcess(config);
 
         if (child) {
-            await waitForProcess(child, signal);
+            removeExitListener = terminateOnExit(child);
+
+            try {
+                await waitForProcess(child, signal);
+            } catch (error) {
+                removeExitListener();
+
+                throw error;
+            }
+
             myProcess = child;
 
             return;
@@ -274,6 +329,7 @@ export function createRenderer(config: Config) : RendererProcess {
     const stop = async () : Promise<void> => {
         if (myProcess) {
             closing = terminateProcess(myProcess).finally(() => {
+                removeExitListener?.();
                 closing = undefined;
             });
             myProcess = undefined;
@@ -296,14 +352,12 @@ export function createRenderer(config: Config) : RendererProcess {
     };
 
     const restart = async (signal?: AbortSignal) : Promise<void> => {
-        if (myProcess) {
-            await stop();
-            await start(signal);
+        if (!myProcess) {
+            return;
         }
 
-        if (viteServer) {
-            await viteServer.restart();
-        }
+        await stop();
+        await start(signal);
     };
 
     const up = () => typeof myProcess !== 'undefined' || typeof viteServer !== 'undefined';

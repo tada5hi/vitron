@@ -5,8 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import path from 'node:path';
-import { read } from 'locter';
 import type { InlineConfig } from 'vite';
 import type { Config } from '../../config';
 import { EnvironmentName } from '../../constants';
@@ -19,11 +17,6 @@ export async function buildRendererConfig(
     config: Config,
     env: `${EnvironmentName}`,
 ) : Promise<InlineConfig> {
-    const packageJson = await read(path.join(config.rootPath, 'package.json'));
-
-    const dependencies : string[] = Object.keys(packageJson.dependencies || {});
-    const peerDependencies : string[] = Object.keys(packageJson.peerDependencies || {});
-
     const inlineConfig : InlineConfig = {
         mode: env || config.env,
         root: getAppDirectoryPath(config, AppName.RENDERER),
@@ -31,10 +24,8 @@ export async function buildRendererConfig(
             emptyOutDir: false,
             outDir: getAppDestinationDirectoryPath(config, AppName.RENDERER),
             rolldownOptions: {
+                // Project dependencies are bundled: a browser page cannot resolve a bare import.
                 external: [
-                    ...dependencies,
-                    ...peerDependencies,
-
                     ...getElectronDependencies(),
                     ...getElectronRendererDependencies(),
                 ],
