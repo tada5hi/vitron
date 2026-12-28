@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { getRandomPort } from 'get-port-please';
@@ -583,4 +584,53 @@ it('stop is idempotent', async () => {
     } finally {
         await renderer.stop();
     }
+});
+
+describe('port of an external renderer', () => {
+    it.each(['127.0.0.1', '::1'])('refuses to start while another process listens on %s', async (host) => {
+        const occupant = createServer((_request, response) => response.end('foreign'));
+
+        occupant.listen(0, host);
+        await once(occupant, 'listening');
+
+        const { port } = occupant.address() as AddressInfo;
+        const spawnProcess = vi.spyOn(processes, 'spawnRendererProcess');
+        const renderer = createRenderer(buildConfig({
+            rootPath: process.cwd(),
+            port,
+            rendererDevCommand: () => 'exit 1',
+        }));
+
+        try {
+            await expect(renderer.start()).rejects.toThrow(`Port ${port} is already in use.`);
+            expect(spawnProcess).not.toHaveBeenCalled();
+            expect(renderer.up()).toBe(false);
+        } finally {
+            await new Promise((resolve) => {
+                occupant.close(resolve);
+            });
+        }
+    });
+
+    it('restarts on the port its own renderer released', async () => {
+        const port = await getRandomPort(HOST);
+        const renderer = createRenderer(buildConfig({
+            rootPath: process.cwd(),
+            port,
+            framework: { name: 'nuxt', version: '4.0.0' },
+        }));
+
+        vi.spyOn(processes, 'spawnRendererProcess')
+            .mockImplementationOnce(() => spawnExternalRenderer(port, 'previous'))
+            .mockImplementationOnce(() => spawnExternalRenderer(port, 'replacement'));
+
+        try {
+            await renderer.start();
+            await renderer.restart();
+
+            expect(await (await fetch(`http://localhost:${port}`)).text()).toBe('replacement');
+        } finally {
+            await renderer.stop();
+        }
+    });
 });
