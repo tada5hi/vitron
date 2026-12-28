@@ -11,7 +11,7 @@ import { serve } from '../../../src/exports/main/module';
 
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn(() => new Promise<Response>(() => {})) }));
 
-vi.mock('electron', () => ({ app: { isPackaged: true } }));
+vi.mock('electron', () => ({ app: { isPackaged: true, getAppPath: () => '.' } }));
 vi.mock('@routup/assets', () => ({ createHandler: () => defineCoreHandler(() => lookup()) }));
 
 afterEach(() => {

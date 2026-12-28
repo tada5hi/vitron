@@ -12,9 +12,131 @@ import type { IncomingMessage } from 'node:http';
 import { Server, get } from 'node:http';
 import type { BrowserWindow } from 'electron';
 import { expect, it, vi } from 'vitest';
+import { PREFERRED_PORT } from '../../../src/exports/main/constants';
 import { serve } from '../../../src/exports/main/module';
 
-vi.mock('electron', () => ({ app: { isPackaged: true } }));
+const { app } = vi.hoisted(() => ({ app: { isPackaged: true, getAppPath: () => '.' } }));
+
+vi.mock('electron', () => ({ app }));
+// Port 3000 may be in use on the machine running the tests.
+vi.mock('../../../src/exports/main/constants', async () => {
+    const { getRandomPort } = await import('get-port-please');
+
+    return { PREFERRED_PORT: await getRandomPort('127.0.0.1') };
+});
+
+function createWindow() {
+    const window = {
+        url: '',
+        close: async () => {},
+        loadURL: async (url: string) => {
+            window.url = url;
+        },
+        on: (_event: string, listener: () => Promise<void>) => {
+            window.close = listener;
+        },
+    };
+
+    return window as typeof window & BrowserWindow;
+}
+
+async function withRenderer(run: (directory: string) => Promise<void>) {
+    const directory = await mkdtemp(path.join(tmpdir(), 'vitron-origin-'));
+
+    try {
+        await writeFile(path.join(directory, 'index.html'), 'own renderer');
+        await run(directory);
+    } finally {
+        await rm(directory, { recursive: true, force: true });
+    }
+}
+
+it('loads the same origin on every launch, so browser storage survives', () => withRenderer(async (directory) => {
+    for (let launch = 0; launch < 2; launch++) {
+        const window = createWindow();
+
+        await serve(window, { directory });
+
+        try {
+            expect(window.url).toBe(`http://localhost:${PREFERRED_PORT}`);
+
+            for (const host of ['127.0.0.1', '[::1]']) {
+                // A pooled connection would still point at the server of the previous launch.
+                const response = await fetch(`http://${host}:${PREFERRED_PORT}`, { headers: { Connection: 'close' } });
+
+                expect(await response.text()).toBe('own renderer');
+            }
+        } finally {
+            await window.close();
+        }
+    }
+}));
+
+it.each(['127.0.0.1', '::1'])('never loads a page another program serves on %s', (host) => withRenderer(async (directory) => {
+    const occupant = new Server((_request, response) => response.end('foreign'));
+    const window = createWindow();
+
+    await new Promise<void>((resolve) => {
+        occupant.listen(PREFERRED_PORT, host, resolve);
+    });
+
+    try {
+        await serve(window, { directory });
+
+        expect(window.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+        expect(window.url).not.toContain(`:${PREFERRED_PORT}`);
+        expect(await (await fetch(window.url)).text()).toBe('own renderer');
+
+        // The address that was still free must not stay bound.
+        const other = host === '::1' ? '127.0.0.1' : '[::1]';
+
+        await expect(fetch(`http://${other}:${PREFERRED_PORT}`)).rejects.toThrow();
+    } finally {
+        await window.close();
+        await new Promise((resolve) => {
+            occupant.close(resolve);
+        });
+    }
+}));
+
+it('leaves localhost to a program listening on all interfaces', () => withRenderer(async (directory) => {
+    const occupant = new Server((_request, response) => response.end('foreign'));
+    const window = createWindow();
+
+    await new Promise<void>((resolve) => {
+        occupant.listen(PREFERRED_PORT, resolve);
+    });
+
+    try {
+        await serve(window, { directory });
+
+        expect(await (await fetch(window.url)).text()).toBe('own renderer');
+        expect(await (await fetch(`http://localhost:${PREFERRED_PORT}`, { headers: { Connection: 'close' } })).text()).toBe('foreign');
+    } finally {
+        await window.close();
+        await new Promise((resolve) => {
+            occupant.close(resolve);
+        });
+    }
+}));
+
+it('serves .vitron/renderer of the application by default', () => withRenderer(async (directory) => {
+    const window = createWindow();
+
+    await mkdir(path.join(directory, '.vitron/renderer'), { recursive: true });
+    await writeFile(path.join(directory, '.vitron/renderer/index.html'), 'default directory');
+
+    const appPath = vi.spyOn(app, 'getAppPath').mockReturnValue(directory);
+
+    try {
+        await serve(window, {});
+
+        expect(await (await fetch(window.url)).text()).toBe('default directory');
+    } finally {
+        appPath.mockRestore();
+        await window.close();
+    }
+}));
 
 it('serves packaged renderer index, assets, MIME, HEAD and byte ranges', async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'vitron-renderer-'));
@@ -40,8 +162,6 @@ it('serves packaged renderer index, assets, MIME, HEAD and byte ranges', async (
         await serve(window as unknown as BrowserWindow, { directory });
 
         const url = await ready;
-
-        expect(new URL(url).hostname).toBe('127.0.0.1');
 
         const page = await fetch(`${url}/`);
         const index = await fetch(`${url}/index.html`);
@@ -264,7 +384,7 @@ it('answers requests with a server error and no unhandled rejection when the ren
 
 it('rejects startup when the local renderer server cannot listen', async () => {
     const failure = new Error('listen failed');
-    const listen = vi.spyOn(Server.prototype, 'listen').mockImplementationOnce(function(this: Server) {
+    const listen = vi.spyOn(Server.prototype, 'listen').mockImplementation(function(this: Server) {
         queueMicrotask(() => this.emit('error', failure));
 
         return this;
@@ -288,18 +408,17 @@ it('rejects startup when the local renderer server cannot listen', async () => {
 });
 
 it('closes the local server when the renderer fails to load', async () => {
-    const close = vi.spyOn(Server.prototype, 'close');
+    let url = '';
     const window = {
         on: vi.fn(),
-        loadURL: vi.fn(async () => {
+        loadURL: vi.fn(async (value: string) => {
+            url = value;
+
             throw new Error('load failed');
         }),
     };
 
-    try {
-        await expect(serve(window as unknown as BrowserWindow, { directory: '.' })).rejects.toThrow('load failed');
-        expect(close).toHaveBeenCalledOnce();
-    } finally {
-        close.mockRestore();
-    }
+    await expect(serve(window as unknown as BrowserWindow, { directory: '.' })).rejects.toThrow('load failed');
+    expect(url).not.toBe('');
+    await expect(fetch(url)).rejects.toThrow();
 });

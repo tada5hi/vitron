@@ -21,7 +21,7 @@ test('runs an unpacked production app without a development server', async ({ ex
     const { electron, page } = await example.startBuilt();
 
     expect(await electron.evaluate(({ app }) => app.isPackaged)).toBe(true);
-    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\//);
+    await expect(page).toHaveURL(/^http:\/\/(localhost:3000|127\.0\.0\.1:\d+)\//);
     await expect(page.getByRole('heading', { name: /^Nuxt \d/, level: 1 })).toBeVisible();
 
     const response = await page.request.get(new URL('/missing-renderer-file', page.url()).href);
