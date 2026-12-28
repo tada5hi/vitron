@@ -4,7 +4,7 @@ copyright: Copyright © 2021 tada5hi
 directories:
     output: dist
     buildResources: resources
-artifactName: app-${version}.${ext}
+artifactName: app-${version}-${arch}.${ext}
 extraMetadata:
     main: .vitron/main/index.js
 files:
