@@ -6,7 +6,7 @@
   <a href="https://github.com/tada5hi/vitron/actions/workflows/main.yml"><img src="https://github.com/tada5hi/vitron/actions/workflows/main.yml/badge.svg" alt="Continuous integration"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/tada5hi/vitron" alt="MIT license"></a>
 </p>
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="#examples">Examples</a> · <a href="#connect-your-renderer-to-electron">Preload bridge</a> · <a href="#dig-deeper">Dig deeper</a> · <a href="#development">Development</a></p>
+<p align="center"><a href="https://vitron.tada5hi.net">Documentation</a> · <a href="#quick-start">Quick start</a> · <a href="#examples">Examples</a> · <a href="#connect-your-renderer-to-electron">Preload bridge</a> · <a href="#dig-deeper">Dig deeper</a> · <a href="#development">Development</a></p>
 
 <p align="center"><img src=".github/assets/demo.gif" width="800" alt="Demo: npx vitron init creates an app, npm install and npm run dev open it in an Electron window, and changing the title in src/renderer/main.ts updates the open window right away."></p>
 
