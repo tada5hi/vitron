@@ -13,22 +13,27 @@ export async function ensureDirectoryExists(input: string) : Promise<void> {
         input = path.join(process.cwd(), input);
     }
 
+    await fs.promises.mkdir(input, { recursive: true });
+}
+
+/**
+ * Resolve links and, on case-insensitive file systems, the real spelling, also for a path that does not exist yet.
+ */
+export function resolveRealPath(input: string) : string {
     try {
-        await fs.promises.access(input, fs.constants.R_OK | fs.constants.O_DIRECTORY);
+        return fs.realpathSync.native(input);
     } catch {
-        await fs.promises.mkdir(input, { recursive: true });
+        const parent = path.dirname(input);
+
+        return parent === input ? input : path.join(resolveRealPath(parent), path.basename(input));
     }
 }
 
-export async function ensureDirectoryNotExists(input: string) : Promise<void> {
-    if (!path.isAbsolute(input)) {
-        input = path.join(process.cwd(), input);
-    }
+export function isPathInside(parent: string, child: string) : boolean {
+    const relative = path.relative(parent, child);
 
-    try {
-        await fs.promises.access(input, fs.constants.R_OK | fs.constants.O_DIRECTORY);
-        await fs.promises.rm(input, { recursive: true });
-    } catch {
-        // do nothing
-    }
+    return relative !== '' &&
+        relative !== '..' &&
+        !relative.startsWith(`..${path.sep}`) &&
+        !path.isAbsolute(relative);
 }

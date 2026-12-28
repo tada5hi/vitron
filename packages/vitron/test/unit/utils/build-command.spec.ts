@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { buildMainApp } from '../../../src/apps/main';
 import { buildPreloadApp } from '../../../src/apps/preload';
@@ -12,6 +13,22 @@ vi.mock('../../../src/apps/main', () => ({ buildMainApp: vi.fn() }));
 vi.mock('../../../src/apps/preload', () => ({ buildPreloadApp: vi.fn() }));
 vi.mock('../../../src/apps/renderer', () => ({ buildRendererApp: vi.fn() }));
 vi.mock('../../../src/apps/utils', () => ({ clearBuildDirectory: vi.fn(), createBuildDirectory: vi.fn() }));
+
+it('packages a relative --root from its absolute path', async () => {
+    sync.mockReturnValueOnce({ status: 0 });
+
+    await new BuildCommand().handler({
+        _: [],
+        $0: 'vitron',
+        root: 'app',
+        flags: [],
+    });
+
+    const [, args, options] = sync.mock.lastCall!;
+
+    expect(args.slice(0, 2)).toEqual(['--project', path.resolve('app')]);
+    expect(options.cwd).toBe(path.resolve('app'));
+});
 
 it('propagates packaging failure instead of reporting a successful build', async () => {
     sync.mockReturnValueOnce({ status: 1 });

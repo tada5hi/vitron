@@ -13,7 +13,12 @@ import semver from 'semver';
 import { build } from 'vite';
 import type { Config } from '../../config';
 import { EnvironmentName } from '../../constants';
-import { Framework, isPackageInfo, logStep } from '../../utils';
+import {
+    Framework,
+    isPackageInfo,
+    isPathInside,
+    logStep,
+} from '../../utils';
 import { moveAppRendererDirectory } from './move';
 import { buildRendererConfig } from './config';
 import { assertSupportedNext } from './next';
@@ -76,13 +81,7 @@ export async function buildRendererApp(config: Config): Promise<void> {
 
                 // Only an earlier export (marked by _next) is cleared, judged on real paths so a symlink cannot lead the removal out of the renderer.
                 if (fs.existsSync(indexPath) && fs.existsSync(path.join(outputPath, '_next'))) {
-                    const relativeOutput = path.relative(fs.realpathSync(rendererPath), fs.realpathSync(outputPath));
-                    const insideRenderer = relativeOutput !== '' &&
-                        relativeOutput !== '..' &&
-                        !relativeOutput.startsWith(`..${path.sep}`) &&
-                        !path.isAbsolute(relativeOutput);
-
-                    if (insideRenderer) {
+                    if (isPathInside(fs.realpathSync(rendererPath), fs.realpathSync(outputPath))) {
                         fs.rmSync(outputPath, { recursive: true, force: true });
                     }
                 }

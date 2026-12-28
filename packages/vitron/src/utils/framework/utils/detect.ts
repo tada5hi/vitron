@@ -36,7 +36,8 @@ function parsePackageJSONOutput(input: unknown, packageJsonFilePath: string) {
     ) {
         return {
             name: Framework.NUXT,
-            version: removePackageVersionCaret(`${dependencyMap[Framework.NUXT]}`),
+            version: installedVersion(Framework.NUXT, packageJsonFilePath) ??
+                removePackageVersionCaret(`${dependencyMap[Framework.NUXT]}`),
         };
     }
 
@@ -44,7 +45,7 @@ function parsePackageJSONOutput(input: unknown, packageJsonFilePath: string) {
         return {
             name: Framework.NEXT,
             // Without an installed manifest the declared range proves nothing, so the support check reports it.
-            version: installedNextVersion(packageJsonFilePath) ?? 'unknown',
+            version: installedVersion(Framework.NEXT, packageJsonFilePath) ?? 'unknown',
         };
     }
 
@@ -52,9 +53,9 @@ function parsePackageJSONOutput(input: unknown, packageJsonFilePath: string) {
 }
 
 // The declared range (`latest`, `~16.0.0`) says little; the installed manifest holds the real version.
-function installedNextVersion(packageJsonFilePath: string) : string | undefined {
+function installedVersion(name: Framework, packageJsonFilePath: string) : string | undefined {
     try {
-        const manifestPath = findPackageJSON(Framework.NEXT, packageJsonFilePath);
+        const manifestPath = findPackageJSON(name, packageJsonFilePath);
 
         if (!manifestPath) {
             return undefined;

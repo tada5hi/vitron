@@ -44,7 +44,7 @@ it.each(['json', 'cjs', 'mjs', 'js', 'ts', 'cts', 'mts'])('discovers and loads a
     }
 });
 
-it('reads project dependencies for all process configurations', async () => {
+it('keeps project dependencies external in the main and preload builds only', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-apps-'));
 
     try {
@@ -56,15 +56,17 @@ it('reads project dependencies for all process configurations', async () => {
         }
 
         const config = buildConfig({ rootPath: root });
-        const configs = await Promise.all([
-            buildMainConfig(config),
-            buildPreloadConfig(config),
-            buildRendererConfig(config, EnvironmentName.PRODUCTION),
-        ]);
 
-        for (const appConfig of configs) {
+        for (const appConfig of [await buildMainConfig(config), await buildPreloadConfig(config)]) {
             expect(appConfig!.build!.rolldownOptions!.external).toEqual(expect.arrayContaining(['example', 'peer']));
         }
+
+        // A browser page cannot resolve a bare import, so the renderer has to bundle them.
+        const { external } = (await buildRendererConfig(config, EnvironmentName.PRODUCTION)).build!.rolldownOptions!;
+
+        expect(external).toContain('electron');
+        expect(external).not.toContain('example');
+        expect(external).not.toContain('peer');
     } finally {
         await rm(root, { recursive: true, force: true });
     }
