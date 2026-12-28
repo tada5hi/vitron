@@ -40,18 +40,44 @@ test('runs an unpacked production app without a development server', async ({ ex
 
     expect(await page.evaluate(async () => (await fetch('/missing-renderer-file')).status)).toBe(404);
 
-    // Only real Chromium decides whether an origin is trusted and may store cookies.
-    expect(await page.evaluate(() => {
-        localStorage.setItem('key', 'value');
-        document.cookie = 'token=secret; Secure';
-
-        return [localStorage.getItem('key'), document.cookie, typeof crypto.subtle];
-    })).toEqual(['value', 'token=secret', 'object']);
+    expect(await page.evaluate(() => typeof crypto.subtle)).toBe('object');
 
     // Exercise forced teardown when an application prevents graceful quit.
     await electron.evaluate(({ app }) => {
         app.on('before-quit', (event) => event.preventDefault());
     });
+});
+
+test('keeps browser storage when a production app is launched again', async ({ example }) => {
+    const first = await example.startBuilt();
+
+    await first.page.evaluate(async () => {
+        localStorage.setItem('key', 'value');
+        document.cookie = 'token=secret; Secure; Max-Age=3600';
+        await new Promise((resolve, reject) => {
+            const request = indexedDB.open('database', 1);
+
+            request.onupgradeneeded = () => request.result.createObjectStore('store');
+            request.onerror = reject;
+            request.onsuccess = () => {
+                const transaction = request.result.transaction('store', 'readwrite');
+
+                transaction.objectStore('store').put('value', 'key');
+                transaction.oncomplete = resolve;
+                transaction.onerror = reject;
+            };
+        });
+    });
+    // Chromium writes cookies to disk with a delay.
+    await first.electron.evaluate(({ session }) => session.defaultSession.cookies.flushStore());
+
+    const { page } = await example.relaunchBuilt();
+
+    expect(await page.evaluate(async () => [
+        localStorage.getItem('key'),
+        document.cookie,
+        (await indexedDB.databases()).map(({ name }) => name),
+    ])).toEqual(['value', 'token=secret', ['database']]);
 });
 
 test('fails packaging when a production dependency is not installed', async ({ example }) => {

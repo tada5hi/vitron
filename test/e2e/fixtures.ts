@@ -74,6 +74,7 @@ type Example = {
     quitElectron: () => Promise<void>,
     build: () => Promise<{ code: number | null, output: string }>,
     startBuilt: () => Promise<{ electron: ElectronApplication, page: Page }>,
+    relaunchBuilt: () => Promise<{ electron: ElectronApplication, page: Page }>,
 };
 
 export async function replaceSource(root: string, file: string, before: string, after: string) {
@@ -248,6 +249,27 @@ export default {
             return { code: code as number | null, output };
         };
 
+        const launchBuilt = async () => {
+            const executablePath = await readFile(path.join(root, 'executable-path.txt'), 'utf8');
+
+            electron = await _electron.launch({
+                executablePath,
+                cwd: directory,
+                env,
+                timeout: 30_000,
+            });
+            electronProcess = electron.process();
+            children.push(electronProcess);
+            electron.process().stdout?.on('data', (data: Buffer) => {
+                output += data.toString();
+            });
+            electron.process().stderr?.on('data', (data: Buffer) => {
+                output += data.toString();
+            });
+
+            return { electron, page: await watch(await electron.firstWindow()) };
+        };
+
         try {
             debugPort = await getRandomPort('127.0.0.1');
             await cp(path.join(workspace, 'examples', exampleName), root, {
@@ -316,24 +338,12 @@ export default {
 
                     expect(code, output).toBe(0);
 
-                    const executablePath = await readFile(path.join(root, 'executable-path.txt'), 'utf8');
+                    return launchBuilt();
+                },
+                relaunchBuilt: async () => {
+                    await electron!.close();
 
-                    electron = await _electron.launch({
-                        executablePath,
-                        cwd: directory,
-                        env,
-                        timeout: 30_000,
-                    });
-                    electronProcess = electron.process();
-                    children.push(electronProcess);
-                    electron.process().stdout?.on('data', (data: Buffer) => {
-                        output += data.toString();
-                    });
-                    electron.process().stderr?.on('data', (data: Buffer) => {
-                        output += data.toString();
-                    });
-
-                    return { electron, page: await watch(await electron.firstWindow()) };
+                    return launchBuilt();
                 },
             });
         } finally {
