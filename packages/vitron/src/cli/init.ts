@@ -11,7 +11,6 @@ import { defineCommand } from 'citty';
 import { createConfig, findConfigFiles } from '../config';
 import { ASSETS_PATH } from '../constants';
 import { ensureDirectoryExists, logStep, logSuccess } from '../utils';
-import { assertArgs } from './args';
 
 const CONFIG_TEMPLATE = 'vitron.config.mjs';
 
@@ -50,25 +49,21 @@ async function getFiles(dir: string, relativePath = '') : Promise<string[]> {
     return files;
 }
 
-const ARGS = {
-    root: {
-        type: 'string',
-        alias: 'r',
-        default: process.cwd(),
-        description: 'Path to your project root directory.',
-    },
-} as const;
-
 export function defineInitCommand() {
     return defineCommand({
         meta: {
             name: 'init',
             description: 'Init the application file structure.',
         },
-        args: ARGS,
-        async run({ args, rawArgs }) {
-            assertArgs(rawArgs, ARGS);
-
+        args: {
+            root: {
+                type: 'string',
+                alias: 'r',
+                default: process.cwd(),
+                description: 'Path to your project root directory.',
+            },
+        },
+        async run({ args }) {
             // Project directory
             let baseDirectoryPath = args.root || process.cwd();
 

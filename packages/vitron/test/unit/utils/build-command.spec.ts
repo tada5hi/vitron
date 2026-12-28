@@ -45,14 +45,7 @@ it('does not build main, preload or package after a renderer failure', async () 
 it('passes every --flags value to the packager', async () => {
     sync.mockReturnValueOnce({ status: 0 });
 
-    await runCommand(defineBuildCommand(), { rawArgs: ['--root', '.', '--flags', 'mac', 'x64', '-f', 'arm64'] });
+    await runCommand(defineBuildCommand(), { rawArgs: ['--root', '.', '--flags', 'mac,x64'] });
 
-    expect(sync.mock.lastCall?.[1].slice(-3)).toEqual(['--mac', '--x64', '--arm64']);
-});
-
-it.each([
-    [['win', '--flags', 'mac']],
-    [['--flags', 'mac', '--config', 'custom.yml', 'win']],
-])('rejects the stray target in %s', async (rawArgs) => {
-    await expect(runCommand(defineBuildCommand(), { rawArgs })).rejects.toThrow("Unexpected argument 'win'");
+    expect(sync.mock.lastCall?.[1].slice(-2)).toEqual(['--mac', '--x64']);
 });

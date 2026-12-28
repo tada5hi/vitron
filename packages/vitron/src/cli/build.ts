@@ -15,30 +15,6 @@ import { createConfig } from '../config';
 import { EnvironmentName } from '../constants';
 import { buildRendererApp } from '../apps/renderer';
 import { logStep, logSuccess } from '../utils';
-import { assertArgs } from './args';
-
-const FLAGS = ['all', 'mac', 'win', 'linux', 'ia32', 'x64', 'armv7l', 'arm64'];
-
-const ARGS = {
-    root: {
-        type: 'string',
-        alias: 'r',
-        default: process.cwd(),
-        description: 'Path to your project root directory.',
-    },
-    flags: {
-        type: 'string',
-        alias: 'f',
-        valueHint: FLAGS.join('|'),
-        description: 'Specify platform(s) and architecture(s) to build the application for.',
-    },
-    config: {
-        type: 'string',
-        alias: 'c',
-        default: 'electron-builder.yml',
-        description: 'Name of the electron-builder configuration file.',
-    },
-} as const;
 
 export function defineBuildCommand() {
     return defineCommand({
@@ -46,15 +22,26 @@ export function defineBuildCommand() {
             name: 'build',
             description: 'Build application for production.',
         },
-        args: ARGS,
-        async run({ args, rawArgs }) {
-            const flags = assertArgs(rawArgs, ARGS, 'flags');
-            const invalidFlag = flags.find((flag) => !FLAGS.includes(flag));
-
-            if (invalidFlag !== undefined) {
-                throw new Error(`Invalid flag '${invalidFlag}'. Expected one of: ${FLAGS.join(', ')}.`);
-            }
-
+        args: {
+            root: {
+                type: 'string',
+                alias: 'r',
+                default: process.cwd(),
+                description: 'Path to your project root directory.',
+            },
+            flags: {
+                type: 'string',
+                alias: 'f',
+                description: 'Comma-separated platforms and architectures to build for: all, mac, win, linux, ia32, x64, armv7l, arm64.',
+            },
+            config: {
+                type: 'string',
+                alias: 'c',
+                default: 'electron-builder.yml',
+                description: 'Name of the electron-builder configuration file.',
+            },
+        },
+        async run({ args }) {
             const builderArgs : string[] = [];
 
             // Project directory
@@ -72,7 +59,7 @@ export function defineBuildCommand() {
             builderArgs.push(...['--config', configFileName]);
 
             // Flags
-            const flagsMapped = flags.map((flag) => `--${flag}`);
+            const flagsMapped = args.flags ? args.flags.split(',').map((flag) => `--${flag.trim()}`) : [];
 
             builderArgs.push(...flagsMapped);
 

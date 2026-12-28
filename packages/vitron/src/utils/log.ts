@@ -7,7 +7,7 @@
 
 /* eslint-disable no-console */
 import process from 'node:process';
-import { inspect, stripVTControlCharacters } from 'node:util';
+import { inspect } from 'node:util';
 import pc from 'picocolors';
 
 // picocolors enables colors for CI and Windows even when a stream is redirected, and never looks at stderr.
@@ -25,11 +25,6 @@ export function logSuccess(message: string) : void {
 
 export function logWarning(message: string) : void {
     console.warn(`${errorColors.yellow('warning')} ${message}`);
-}
-
-// citty colors the usage text without looking at the stream.
-export function logUsage(usage: string) : void {
-    console.log(process.stdout.isTTY ? usage : stripVTControlCharacters(usage));
 }
 
 export function formatError(error: unknown) : string {

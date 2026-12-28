@@ -11,21 +11,6 @@ import { defineCommand } from 'citty';
 import { runDevelopmentSession } from '../apps/dev';
 import { createConfig, parsePort } from '../config';
 import { EnvironmentName } from '../constants';
-import { assertArgs } from './args';
-
-const ARGS = {
-    root: {
-        type: 'string',
-        alias: 'r',
-        default: process.cwd(),
-        description: 'Path to your project root directory.',
-    },
-    port: {
-        type: 'string',
-        alias: 'p',
-        description: 'Port of the application server in dev mode.',
-    },
-} as const;
 
 export function defineDevCommand() {
     return defineCommand({
@@ -33,10 +18,20 @@ export function defineDevCommand() {
             name: 'dev',
             description: 'Run application in dev mode.',
         },
-        args: ARGS,
-        async run({ args, rawArgs }) {
-            assertArgs(rawArgs, ARGS);
-
+        args: {
+            root: {
+                type: 'string',
+                alias: 'r',
+                default: process.cwd(),
+                description: 'Path to your project root directory.',
+            },
+            port: {
+                type: 'string',
+                alias: 'p',
+                description: 'Port of the application server in dev mode.',
+            },
+        },
+        async run({ args }) {
             const logger = createLogger();
 
             // Project directory

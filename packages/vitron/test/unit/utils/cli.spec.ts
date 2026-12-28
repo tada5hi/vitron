@@ -34,22 +34,12 @@ it('starts the built command line entry point', () => {
     });
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('USAGE vitron build|dev|init');
-    expect(stripVTControlCharacters(result.stdout)).toBe(result.stdout);
-});
-
-it('rejects an unknown option', () => {
-    const result = spawnSync(process.execPath, [cliPath, 'dev', '--prot', '4000'], { encoding: 'utf8', timeout: 10_000 });
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("Unknown option '--prot'");
+    expect(stripVTControlCharacters(result.stdout)).toContain('USAGE vitron build|dev|init');
 });
 
 it.each([
-    [['--port'], "Option '-p, --port <value>' argument missing"],
     [['--port='], 'Invalid port'],
     [['--port', 'abc'], "Invalid port 'abc'"],
-    [['-p', '4001', '-p', '4002'], 'Option --port was given more than once'],
 ])('rejects dev %s', async (args, message) => {
     const root = await mkdtemp(path.join(tmpdir(), 'vitron-port-'));
 

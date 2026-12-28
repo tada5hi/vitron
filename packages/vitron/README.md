@@ -86,7 +86,7 @@ Run `npm run dev` during development and `npm run build` for desktop output. The
 | `--root`, `-r` | `init`, `dev`, `build` | Current directory | Project root |
 | `--port`, `-p` | `dev` | Configured port | Renderer development port, an integer from 1 to 65535 |
 | `--config`, `-c` | `build` | `electron-builder.yml` | electron-builder configuration filename |
-| `--flags`, `-f` | `build` | Empty array | Packager flags: `all`, `mac`, `win`, `linux`, `ia32`, `x64`, `armv7l`, `arm64` |
+| `--flags`, `-f` | `build` | None | Comma-separated packager flags, e.g. `mac,x64`: `all`, `mac`, `win`, `linux`, `ia32`, `x64`, `armv7l`, `arm64` |
 
 ## Utilities
 
