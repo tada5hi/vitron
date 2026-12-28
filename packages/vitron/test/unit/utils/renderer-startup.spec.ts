@@ -19,6 +19,7 @@ import * as processes from '../../../src/apps/renderer/ps';
 import { buildConfig } from '../../../src/config/utils/build';
 
 const HOST = '127.0.0.1';
+const isWindows = process.platform === 'win32';
 
 let projects: string[] = [];
 const externalRenderers: ChildProcess[] = [];
@@ -50,7 +51,11 @@ afterEach(async () => {
         killGroup(pid);
     }
 
-    await Promise.all(projects.map((project) => fs.rm(project, { recursive: true, force: true })));
+    await Promise.all(projects.map((project) => fs.rm(project, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+    })));
     projects = [];
 });
 
@@ -297,8 +302,14 @@ it('kills an external renderer that ignores SIGTERM and stops once', async () =>
     await renderer.start();
     await Promise.all([renderer.stop(), renderer.stop()]);
 
-    expect(child.signalCode).toBe('SIGKILL');
-    expect(kill.mock.calls.filter(([, signal]) => signal === 'SIGTERM')).toHaveLength(1);
+    // Windows has no signals: taskkill ends the process with an exit code.
+    if (isWindows) {
+        expect(child.exitCode).toBe(1);
+    } else {
+        expect(child.signalCode).toBe('SIGKILL');
+        expect(kill.mock.calls.filter(([, signal]) => signal === 'SIGTERM')).toHaveLength(1);
+    }
+
     expect(renderer.up()).toBe(false);
     await expect(bindPort(port)).resolves.toBeUndefined();
 
@@ -326,7 +337,13 @@ it('kills an external renderer that ignores SIGTERM when startup is cancelled', 
     controller.abort();
 
     await expect(startup).rejects.toBe(controller.signal.reason);
-    expect(child.signalCode).toBe('SIGKILL');
+
+    if (isWindows) {
+        expect(child.exitCode).toBe(1);
+    } else {
+        expect(child.signalCode).toBe('SIGKILL');
+    }
+
     expect(renderer.up()).toBe(false);
 }, 15_000);
 
@@ -342,7 +359,9 @@ it('stop frees a port held by a worker of the launcher', async () => {
     await expect(bindPort(port)).resolves.toBeUndefined();
 });
 
-it('stop frees the port when the launcher already exited', async () => {
+it('stop frees the port when the launcher already exited', async ({ skip }) => {
+    skip(isWindows, 'On Windows, a worker outlives a launcher that exits first.');
+
     const port = await getRandomPort(HOST);
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
     const launcher = spawnLauncher(port, { exit: true });
@@ -357,7 +376,9 @@ it('stop frees the port when the launcher already exited', async () => {
     await expect(bindPort(port)).resolves.toBeUndefined();
 });
 
-it('kills a worker that ignores SIGTERM after the launcher exits', async () => {
+it('kills a worker that ignores SIGTERM after the launcher exits', async ({ skip }) => {
+    skip(isWindows, 'On Windows, a worker outlives a launcher that exits first.');
+
     const port = await getRandomPort(HOST);
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
     const launcher = spawnLauncher(port, { exit: true, ignoreSigterm: true });
@@ -385,7 +406,9 @@ async function startFakeGroup() {
     return renderer;
 }
 
-it('stop resolves when a process group stays visible after SIGKILL', async () => {
+it('stop resolves when a process group stays visible after SIGKILL', async ({ skip }) => {
+    skip(isWindows, 'Windows has no process groups to signal.');
+
     const renderer = await startFakeGroup();
     const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -397,7 +420,9 @@ it('stop resolves when a process group stays visible after SIGKILL', async () =>
     expect(renderer.up()).toBe(false);
 }, 15_000);
 
-it('stop warns when a process group cannot be signalled', async () => {
+it('stop warns when a process group cannot be signalled', async ({ skip }) => {
+    skip(isWindows, 'Windows has no process groups to signal.');
+
     const renderer = await startFakeGroup();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
