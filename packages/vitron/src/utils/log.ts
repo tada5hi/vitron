@@ -10,16 +10,17 @@ import process from 'node:process';
 import { inspect } from 'node:util';
 import pc from 'picocolors';
 
-// picocolors only looks at stdout, so a redirected stderr would otherwise receive escape codes.
+// picocolors enables colors for CI and Windows even when a stream is redirected, and never looks at stderr.
+const colors = pc.createColors(pc.isColorSupported && !!process.stdout.isTTY);
 const hasErrorColors = pc.isColorSupported && !!process.stderr.isTTY;
 const errorColors = pc.createColors(hasErrorColors);
 
 export function logStep(message: string) : void {
-    console.log(`${pc.cyan('vitron')} ${message}`);
+    console.log(`${colors.cyan('vitron')} ${message}`);
 }
 
 export function logSuccess(message: string) : void {
-    console.log(`${pc.cyan('vitron')} ${pc.green(message)}`);
+    console.log(`${colors.cyan('vitron')} ${colors.green(message)}`);
 }
 
 export function logWarning(message: string) : void {

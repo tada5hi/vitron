@@ -61,6 +61,26 @@ it.each(['init', 'build', 'dev'])('prints a %s failure once, without the usage t
     }
 });
 
+it('scaffolds into --root without escape codes in redirected output', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-colors-'));
+
+    try {
+        const result = spawnSync(process.execPath, [cliPath, 'init', '--root', root], {
+            cwd: tmpdir(),
+            encoding: 'utf8',
+            timeout: 10_000,
+            env: { ...process.env, CI: 'true' },
+        });
+
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stdout).toContain('vitron Created package.json');
+        expect(JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).name).toBe('vitron-app');
+        expect(stripVTControlCharacters(result.stdout)).toBe(result.stdout);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
 it('prints a development failure once, without the usage text', { timeout: 15_000 }, async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'vitron-missing-main-'));
 
