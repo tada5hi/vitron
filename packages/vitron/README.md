@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/tada5hi/vitron/85a376f1a861881bc88455a386f7defef5ff7588/.github/assets/logo.svg" width="144" height="144" alt="Vitron: a desktop window connecting its renderer and host panes"></p>
+<p align="center"><img src="assets/logo.svg" width="144" height="144" alt="Vitron: a cat leaning over a desktop window"></p>
 <h1 align="center">Vitron</h1>
 <p align="center"><strong>This is a library to build beautiful (win, linux, mac) desktop apps for modern web projects with vite and electron.</strong></p>
 <p align="center">One CLI for renderer development, Electron watch builds and desktop packaging.</p>
@@ -22,9 +22,9 @@ Keep the three Electron application processes in one development workflow while 
 | Renderer URLs | Branch between development and packaged loading yourself | `serve()` handles the two loading paths |
 | Desktop output | Coordinate builds and electron-builder | `vitron build` builds all three parts, then invokes the packager |
 
-<p align="center"><img src="https://raw.githubusercontent.com/tada5hi/vitron/85a376f1a861881bc88455a386f7defef5ff7588/.github/assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
+<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
 
-Development uses the supplied port, defaulting to `9000`. Packaged loading uses a loopback-only HTTP server on an OS-assigned port, serves the renderer directory, and closes the server with its window.
+Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses a loopback-only HTTP server on an OS-assigned port, serves the renderer directory, and closes the server with its window.
 
 ## Features
 
@@ -54,7 +54,7 @@ npm install
 
 `init` creates missing scaffold files and keeps readable existing files. The scaffold includes `src/main`, `src/preload`, `src/renderer`, `package.json`, `vitron.config.js` and `electron-builder.yml`.
 
-Keep your main, preload and renderer responsibilities separate. The [vanilla example](https://github.com/tada5hi/vitron/tree/master/examples/vanilla) shows a complete lifecycle and a narrow IPC bridge; the [Nuxt example](https://github.com/tada5hi/vitron/tree/master/examples/nuxt) supplies a framework renderer.
+Keep your main, preload and renderer responsibilities separate. The [vanilla example](https://github.com/tada5hi/vitron/tree/master/examples/vanilla) shows a complete lifecycle and a narrow IPC bridge; the [Nuxt](https://github.com/tada5hi/vitron/tree/master/examples/nuxt) and [Next.js](https://github.com/tada5hi/vitron/tree/master/examples/next) examples supply a framework renderer.
 
 ### Frameworks
 
@@ -82,7 +82,7 @@ Run `npm run dev` during development and `npm run build` for desktop output. The
 | Command option | Applies to | Default | Purpose |
 | --- | --- | --- | --- |
 | `--root`, `-r` | `init`, `dev`, `build` | Current directory | Project root |
-| `--port`, `-p` | `dev` | Configured port (`9000`) | Renderer development port |
+| `--port`, `-p` | `dev` | Configured port | Renderer development port, an integer from 1 to 65535 |
 | `--config`, `-c` | `build` | `electron-builder.yml` | electron-builder configuration filename |
 | `--flags`, `-f` | `build` | Empty array | Packager flags: `all`, `mac`, `win`, `linux`, `ia32`, `x64`, `armv7l`, `arm64` |
 
@@ -179,22 +179,66 @@ module.exports = {
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `port` | `9000` | Renderer development port |
+| `port` | A free port: `PORT` if available, else from `3000` | Renderer development port, an integer from 1 to 65535. The scaffold sets `9000`. With the built-in renderer, `vitron dev` fails if a port you set is in use |
 | `rootPath` | Current directory | Base path for application files |
 | `buildDirectory` | `.vitron` | Generated application files |
 | `mainDirectory` | `src/main` | Main entry directory |
 | `preloadDirectory` | `src/preload` | Optional preload entry directory |
 | `rendererDirectory` | `src/renderer` | Renderer source directory |
 | `rendererBuildDirectory` | `dist` | Framework renderer output copied into the application build |
-| `mainConfig`, `preloadConfig`, `rendererConfig` | Unset | Functions customizing the respective Vite configuration |
+| `mainConfig`, `preloadConfig`, `rendererConfig` | Unset | Functions [extending or replacing](#customize-vite) the respective Vite configuration |
 | `rendererBuildCommand`, `rendererDevCommand` | Unset | Functions producing custom renderer commands |
 | `framework` | Detected from project dependencies | Framework package information or package name |
+
+### Customize Vite
+
+`mainConfig`, `preloadConfig` and `rendererConfig` receive the Vite configuration Vitron generated for that process.
+
+- **Extend it** by returning an object. Returned values win over generated ones, nested objects are merged and arrays are concatenated.
+- **Replace parts of it** by assigning to the received object and returning nothing.
+
+```js
+import vue from '@vitejs/plugin-vue';
+
+export default {
+    // Extend: adds a plugin and keeps everything else.
+    rendererConfig: () => ({ plugins: [vue()] }),
+
+    // Replace: bundles lodash instead of leaving it external like other dependencies.
+    mainConfig: (config) => {
+        const { rolldownOptions } = config.build;
+
+        rolldownOptions.external = rolldownOptions.external.filter((name) => name !== 'lodash');
+    },
+};
+```
+
+`rendererConfig` applies to the built-in Vite renderer. Nuxt and Next.js read their own configuration files.
+
+In development the built-in renderer forwards browser console warnings, errors and unhandled failures to the terminal. Set `server.forwardConsole` to `false` in `rendererConfig` or the renderer's Vite config to turn that off.
+
+### License inventory
+
+Vite can list the licenses of bundled dependencies. Set `build.license` for each process you want covered:
+
+```js
+const license = { fileName: 'third-party-licenses.md' };
+
+export default {
+    mainConfig: () => ({ build: { license } }),
+    preloadConfig: () => ({ build: { license } }),
+    rendererConfig: () => ({ build: { license } }),
+};
+```
+
+The files land next to each build output, such as `.vitron/renderer/third-party-licenses.md`, and the scaffold's `files` filter packages them. They cover bundled code only: dependencies that stay external, Electron itself and Nuxt or Next.js renderers are not listed.
 
 ## Notes
 
 - **Static desktop renderer.** Packaged loading serves files; it does not start a framework SSR server.
 - **Framework versions matter.** Nuxt and Next are detected from the project's package manifest. Next.js 14 and newer are supported through static export (`output: 'export'`, `distDir: 'dist'`); older versions are rejected before the dev server or build starts, unless you set custom renderer commands.
 - **Packaging stays yours.** Configure application identity, targets and signing in electron-builder. The repository examples derive `electronVersion` from the installed Electron package so hoisted workspaces package the correct runtime.
+- **Missing dependencies fail packaging.** The scaffold sets `allowMissingDependencies: false`, so electron-builder rejects a production dependency that is not installed instead of only warning. The option needs electron-builder 26.16 or newer; remove it from `electron-builder.yml` for older versions.
 - **Process boundaries stay explicit.** Expose application-specific preload functions and register their main-process handlers before window loading.
 - **Config hooks receive Vite 8 options.** `mainConfig`, `preloadConfig` and `rendererConfig` see Vitron's bundler settings under `build.rolldownOptions`, and must return theirs there. A `build.rollupOptions` value from a hook is ignored, so an `external` set that way gets bundled.
 - **Default imports of `__esModule` packages changed.** In main and preload builds, `import dep from 'cjs-dep'` of an external CommonJS package that sets `__esModule` now gives `exports.default`; with Vite 7 it was the whole module object. Nothing warns about this.

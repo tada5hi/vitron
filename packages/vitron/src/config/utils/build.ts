@@ -25,9 +25,14 @@ import {
 import type { PackageInfo } from '../../utils';
 import type { Config, Options, OptionsInput } from '../types';
 import { extractConfigFromEnv } from './env';
+import { parsePort, portSchema } from './port';
 
 export function buildConfig(input: OptionsInput) : Config {
     const raw = merge(extractConfigFromEnv(), input);
+
+    if (typeof raw.port !== 'undefined') {
+        parsePort(raw.port);
+    }
 
     const instance = new Continu<Options, OptionsInput>({
         defaults: {
@@ -77,7 +82,7 @@ export function buildConfig(input: OptionsInput) : Config {
         },
         validators: {
             env: (value) => zod.nativeEnum(EnvironmentName).safeParse(value),
-            port: (value) => zod.number().safeParse(value),
+            port: (value) => portSchema.safeParse(value),
             rootPath: (value) => zod.string().safeParse(value),
 
             framework: (value) => zod.nativeEnum(Framework).or(zod.object({

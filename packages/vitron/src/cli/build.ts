@@ -13,10 +13,8 @@ import { buildPreloadApp } from '../apps/preload';
 import { clearBuildDirectory, createBuildDirectory } from '../apps/utils';
 import { createConfig } from '../config';
 import { EnvironmentName } from '../constants';
-import {
-
-    buildRendererApp,
-} from '../apps/renderer';
+import { buildRendererApp } from '../apps/renderer';
+import { logStep, logSuccess } from '../utils';
 
 import type { IBuildArguments } from './types';
 
@@ -95,6 +93,8 @@ export class BuildCommand implements CommandModule {
             stdio: 'inherit',
         };
 
+        logStep('Packaging application');
+
         const result = spawn.sync('electron-builder', builderArgs, spawnOptions);
 
         if (result.error) {
@@ -104,5 +104,7 @@ export class BuildCommand implements CommandModule {
         if (result.status !== 0) {
             throw new Error(`electron-builder exited with status ${result.status}.`);
         }
+
+        logSuccess('Build complete');
     }
 }

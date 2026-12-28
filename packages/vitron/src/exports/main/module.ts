@@ -17,6 +17,9 @@ import type { RequestListener } from 'node:http';
 import type { BrowserWindow } from 'electron';
 import type { ServeOptions } from './types';
 
+// Bounds preparing a response, not streaming its body.
+const REQUEST_TIMEOUT = 30_000;
+
 export async function serve(
     mainWindow: BrowserWindow,
     options: ServeOptions,
@@ -27,7 +30,7 @@ export async function serve(
         return;
     }
 
-    const router = new App();
+    const router = new App({ options: { timeout: REQUEST_TIMEOUT } });
 
     let defaultDirectory: string;
 

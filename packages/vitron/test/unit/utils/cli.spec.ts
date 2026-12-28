@@ -36,6 +36,60 @@ it('starts the built command line entry point', () => {
     expect(result.stdout).toContain('Usage: vitron <command> [options]');
 });
 
+it.each([
+    [['--port'], 'Not enough arguments following: port'],
+    [['--port='], 'Invalid port'],
+    [['--port', 'abc'], "Invalid port 'abc'"],
+    [['-p', '4001', '-p', '4002'], "Invalid port [ '4001', '4002' ]"],
+])('rejects dev %s', async (args, message) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-port-'));
+
+    try {
+        const result = spawnSync(process.execPath, [cliPath, 'dev', '--root', root, ...args], { encoding: 'utf8', timeout: 10_000 });
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(message);
+    } finally {
+        await removeRoot(root);
+    }
+});
+
+it.each(['init', 'build', 'dev'])('prints a %s failure once, without the usage text', { timeout: 15_000 }, async (command) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-failure-'));
+
+    try {
+        await writeFile(path.join(root, 'vitron.config.json'), '{"port":0}');
+
+        const result = spawnSync(process.execPath, [cliPath, command, '--root', root], { encoding: 'utf8', timeout: 10_000 });
+
+        expect(result.status).toBe(1);
+        expect(result.stderr.split('Invalid port 0').length - 1).toBe(1);
+        expect(`${result.stdout}${result.stderr}`).not.toContain('Options:');
+    } finally {
+        await removeRoot(root);
+    }
+});
+
+it('scaffolds into --root without escape codes in redirected output', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-colors-'));
+
+    try {
+        const result = spawnSync(process.execPath, [cliPath, 'init', '--root', root], {
+            cwd: tmpdir(),
+            encoding: 'utf8',
+            timeout: 10_000,
+            env: { ...process.env, CI: 'true' },
+        });
+
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stdout).toContain('vitron Created package.json');
+        expect(JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).name).toBe('vitron-app');
+        expect(stripVTControlCharacters(result.stdout)).toBe(result.stdout);
+    } finally {
+        await removeRoot(root);
+    }
+});
+
 it('prints a development failure once, without the usage text', { timeout: 15_000 }, async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'vitron-missing-main-'));
 

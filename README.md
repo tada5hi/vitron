@@ -1,4 +1,4 @@
-<p align="center"><img src=".github/assets/logo.svg" width="144" height="144" alt="Vitron: a desktop window connecting its renderer and host panes"></p>
+<p align="center"><img src="packages/vitron/assets/logo.svg" width="144" height="144" alt="Vitron: a cat leaning over a desktop window"></p>
 <h1 align="center">Vitron</h1>
 <p align="center">Build Windows, Linux and macOS desktop apps with Vite and Electron. Develop your renderer with Vite, watch Electron's main and preload code, and package your app with electron-builder.</p>
 <p align="center">
@@ -21,7 +21,7 @@ An Electron application has more than a renderer to build. Vitron connects the m
 | Production loading | Start a file server and manage its lifetime | `serve()` loads packaged files through a loopback server tied to the window |
 | Packaging | Run each process build, then the packager | `vitron build` builds the renderer, main and preload before electron-builder |
 
-<p align="center"><img src=".github/assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
+<p align="center"><img src="packages/vitron/assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files on an OS-assigned loopback port. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
 
 The same `serve()` call loads your renderer in development and in the packaged app. You keep your UI in the renderer, desktop operations in the main process, and the API between them in the preload script.
 
@@ -56,12 +56,13 @@ Run `npm run build` to build and package the app. Set your app name, application
 
 ## Examples
 
-Start with vanilla to see the Electron pieces together, or choose Nuxt to explore a framework renderer. Both are complete applications you can run, change and package.
+Start with vanilla to see the Electron pieces together, or choose Nuxt or Next.js to explore a framework renderer. All three are complete applications you can run, change and package.
 
 | Example | What you will learn | Source |
 | --- | --- | --- |
 | [Vanilla](#vanilla) | Create a window, load a Vite page, and call Electron through a preload API | [examples/vanilla](examples/vanilla/) |
 | [Nuxt](#nuxt) | Run a Nuxt renderer inside Electron and package its generated static pages | [examples/nuxt](examples/nuxt/) |
+| [Next.js](#nextjs) | Run a Next.js App Router renderer inside Electron and package its static export | [examples/next](examples/next/) |
 
 Use Node.js 24.15+ on the 24.x line, or Node.js 26+, for the repository examples. Clone the repository and build the local Vitron package once:
 
@@ -72,7 +73,7 @@ npm ci
 npm run build --workspace=vitron
 ```
 
-Run the commands below from this repository root. Stop one development command with Ctrl+C before starting the other example.
+Run the commands below from this repository root. Stop one development command with Ctrl+C before starting another example.
 
 ### Vanilla
 
@@ -106,7 +107,21 @@ To build the desktop application:
 npm run build --workspace=examples/nuxt
 ```
 
-Both examples write desktop output to their own `dist/` directory. Their [packaging configuration](examples/vanilla/electron-builder.mjs) uses the installed Electron version, including when npm hoists Electron to the workspace root. Each example's `electron-builder.yml` defines the application identity and platform targets.
+### Next.js
+
+```sh
+npm run dev --workspace=examples/next
+```
+
+The window shows the installed Next.js version. Change [page.tsx](examples/next/src/renderer/app/page.tsx) to build your UI. The [Next config](examples/next/src/renderer/next.config.mjs) sets `output: 'export'` and `distDir: 'dist'`, which Vitron needs to package the pages as static files; it supports Next.js 14 and newer.
+
+To build the desktop application:
+
+```sh
+npm run build --workspace=examples/next
+```
+
+All examples write desktop output to their own `dist/` directory. Their [packaging configuration](examples/vanilla/electron-builder.mjs) uses the installed Electron version, including when npm hoists Electron to the workspace root. Each example's `electron-builder.yml` defines the application identity and platform targets.
 
 ## Connect your renderer to Electron
 
@@ -174,7 +189,7 @@ npm test
 npm run lint
 ```
 
-The root build includes both desktop packages. Tests build the CLI first, so a clean checkout does not need an earlier build to run them. Application code and working examples live under [packages/vitron](packages/vitron/) and [examples](examples/).
+The root build includes all three desktop packages. Tests build the CLI first, so a clean checkout does not need an earlier build to run them. Application code and working examples live under [packages/vitron](packages/vitron/) and [examples](examples/).
 
 ## License
 

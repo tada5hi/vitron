@@ -55,6 +55,25 @@ it('still concatenates distinct arrays', () => {
     expect(result.plugins).toEqual([{ name: 'custom' }, { name: 'base' }]);
 });
 
+it('drops unsafe keys from a returned object', () => {
+    const returned = JSON.parse('{"root":"/custom","__proto__":{"polluted":true},"constructor":{"polluted":true},"prototype":{"polluted":true}}');
+    const result = applyConfigHook({ mode: 'production' }, () => returned);
+
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+    expect(Object.keys(result).sort()).toEqual(['mode', 'root']);
+    expect((result as any).polluted).toBeUndefined();
+});
+
+it('lets a hook replace generated values by mutating its input', () => {
+    const input: InlineConfig = { plugins: [{ name: 'base' }], build: { outDir: 'base', minify: true } };
+    const result = applyConfigHook(input, (config) => {
+        config.plugins = [{ name: 'custom' }];
+        config.build = { outDir: 'custom' };
+    });
+
+    expect(result).toEqual({ plugins: [{ name: 'custom' }], build: { outDir: 'custom' } });
+});
+
 it('returns the input when there is no hook', () => {
     const input: InlineConfig = { mode: 'production' };
 

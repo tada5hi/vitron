@@ -72,6 +72,7 @@ type Example = {
     startDev: () => Promise<Page>,
     stopDev: () => Promise<void>,
     quitElectron: () => Promise<void>,
+    build: () => Promise<{ code: number | null, output: string }>,
     startBuilt: () => Promise<{ electron: ElectronApplication, page: Page }>,
 };
 
@@ -216,6 +217,37 @@ export const test = base.extend<{ exampleName: 'vanilla' | 'nuxt' | 'next', exam
             return watch(page);
         };
 
+        const buildApp = async () => {
+            const electronDist = path.join(path.dirname(requireFromFixture.resolve('electron/package.json')), 'dist');
+
+            await writeFile(path.join(root, 'e2e-builder.mjs'), `
+import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import base from './electron-builder.mjs';
+export default {
+    ...base,
+    electronDist: ${JSON.stringify(electronDist)},
+    npmRebuild: false,
+    publish: null,
+    mac: { target: 'dir', identity: null },
+    linux: { target: 'dir' },
+    win: { target: 'dir', signAndEditExecutable: false },
+    afterPack: async ({ appOutDir, electronPlatformName, packager }) => {
+        const name = packager.appInfo.productFilename;
+        const executable = electronPlatformName === 'darwin'
+            ? path.join(appOutDir, name + '.app', 'Contents', 'MacOS', name)
+            : path.join(appOutDir, electronPlatformName === 'win32' ? name + '.exe' : packager.executableName);
+        await writeFile(${JSON.stringify(path.join(root, 'executable-path.txt'))}, executable);
+    },
+};
+`);
+
+            const child = run(['build', '--config', 'e2e-builder.mjs']);
+            const [code] = await once(child, 'exit', { signal: AbortSignal.timeout(150_000) });
+
+            return { code: code as number | null, output };
+        };
+
         try {
             debugPort = await getRandomPort('127.0.0.1');
             await cp(path.join(workspace, 'examples', exampleName), root, {
@@ -278,33 +310,9 @@ export const test = base.extend<{ exampleName: 'vanilla' | 'nuxt' | 'next', exam
 
                     await expectReleased();
                 },
+                build: buildApp,
                 startBuilt: async () => {
-                    const electronDist = path.join(path.dirname(requireFromFixture.resolve('electron/package.json')), 'dist');
-
-                    await writeFile(path.join(root, 'e2e-builder.mjs'), `
-import path from 'node:path';
-import { writeFile } from 'node:fs/promises';
-import base from './electron-builder.mjs';
-export default {
-    ...base,
-    electronDist: ${JSON.stringify(electronDist)},
-    npmRebuild: false,
-    publish: null,
-    mac: { target: 'dir', identity: null },
-    linux: { target: 'dir' },
-    win: { target: 'dir', signAndEditExecutable: false },
-    afterPack: async ({ appOutDir, electronPlatformName, packager }) => {
-        const name = packager.appInfo.productFilename;
-        const executable = electronPlatformName === 'darwin'
-            ? path.join(appOutDir, name + '.app', 'Contents', 'MacOS', name)
-            : path.join(appOutDir, electronPlatformName === 'win32' ? name + '.exe' : packager.executableName);
-        await writeFile(${JSON.stringify(path.join(root, 'executable-path.txt'))}, executable);
-    },
-};
-`);
-
-                    const build = run(['build', '--config', 'e2e-builder.mjs']);
-                    const [code] = await once(build, 'exit', { signal: AbortSignal.timeout(150_000) });
+                    const { code } = await buildApp();
 
                     expect(code, output).toBe(0);
 

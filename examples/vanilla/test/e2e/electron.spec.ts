@@ -1,3 +1,6 @@
+import { cp } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { expect, replaceSource, test } from '../../../../test/e2e/fixtures';
 
 test.use({ exampleName: 'vanilla' });
@@ -43,4 +46,17 @@ test('runs an unpacked production app without a development server', async ({ ex
     await electron.evaluate(({ app }) => {
         app.on('before-quit', (event) => event.preventDefault());
     });
+});
+
+test('fails packaging when a production dependency is not installed', async ({ example }) => {
+    await replaceSource(example.root, 'package.json', '"devDependencies": {', '"dependencies": { "react": "*", "vitron-missing-dependency": "1.0.0" },\n    "devDependencies": {');
+
+    // Only npm's collector merely warns, and electron-builder uses it once the project has an installed dependency of its own.
+    await cp(path.dirname(createRequire(__filename).resolve('react/package.json')), path.join(example.root, 'node_modules/react'), { recursive: true });
+
+    const { code, output } = await example.build();
+
+    expect(code, output).toBe(1);
+    expect(output).toContain('vitron-missing-dependency');
+    expect(output).toContain('allowMissingDependencies');
 });

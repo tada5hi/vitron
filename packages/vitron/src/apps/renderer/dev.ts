@@ -13,6 +13,7 @@ import { createServer } from 'vite';
 import type { UserConfig, ViteDevServer } from 'vite';
 import type { Config } from '../../config';
 import { EnvironmentName } from '../../constants';
+import { logWarning } from '../../utils';
 import { terminateOrphans } from './orphans';
 import { spawnRendererProcess } from './ps';
 import { buildRendererConfig } from './config';
@@ -87,8 +88,7 @@ async function terminateGroup(pid: number) : Promise<void> {
         unconfirmed = killed || state === 'zombie' ? unconfirmed + 1 : 0;
 
         if (unconfirmed >= 20) {
-            // eslint-disable-next-line no-console
-            console.warn(`Could not confirm that renderer process group ${pid} ended.`);
+            logWarning(`Could not confirm that renderer process group ${pid} ended.`);
 
             return;
         }
@@ -190,8 +190,7 @@ export function createRenderer(config: Config) : RendererProcess {
             // The termination's own close must not be reported as an early exit, and a failed kill must not hide the startup error.
             ignoreExit();
             await terminateProcess(launcher).catch((cause) => {
-                // eslint-disable-next-line no-console
-                console.warn(`Could not clean up after the failed renderer startup: ${cause.message}`);
+                logWarning(`Could not clean up after the failed renderer startup: ${cause.message}`);
             });
 
             if (signal?.aborted) {
