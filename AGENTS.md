@@ -1,6 +1,6 @@
 # Vitron agent guide
 
-Vitron builds and develops Electron applications with Vite. The npm workspace contains the `vitron` library/CLI and vanilla, Nuxt and Next.js example applications.
+Vitron builds and develops Electron applications with Vite. The npm workspace contains the `vitron` library/CLI, vanilla, Nuxt and Next.js example applications, and the VitePress documentation site in `packages/docs`.
 
 ## Development
 
@@ -13,9 +13,10 @@ npm test
 npm run lint
 npm run dev --workspace=examples/vanilla
 npm run dev --workspace=examples/nuxt
+npm run dev --workspace=packages/docs
 ```
 
-The root build packages all three examples with electron-builder. Each example allows compatible Electron minor and patch updates. Its ES module packaging configuration resolves the installed Electron version, including hoisted npm workspace dependencies. The library's pretest script builds the CLI so tests work after a clean checkout.
+The root build packages all three examples with electron-builder and builds the documentation site. Each example allows compatible Electron minor and patch updates. Its ES module packaging configuration resolves the installed Electron version, including hoisted npm workspace dependencies. The library's pretest script builds the CLI so tests work after a clean checkout.
 
 ## Guides
 

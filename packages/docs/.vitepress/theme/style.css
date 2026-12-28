@@ -1,0 +1,127 @@
+/*
+ * Design tokens (--vt-*), shared landing classes and overrides of the VitePress
+ * chrome. The palette comes from the logo: a coral cat on a near-black window.
+ */
+:root {
+    --vt-coral: #ef6a4c;
+    --vt-peach: #ffc0ae;
+    --vt-on-coral: #1a0d09;
+
+    /* Surfaces that stay dark in both color modes: hero, footer, code. */
+    --vt-dark-bg: #161b22;
+    --vt-dark-deep: #0d1117;
+    --vt-dark-fg: #f0f3f6;
+    --vt-dark-muted: #b6c0ca;
+    --vt-dark-border: #30363d;
+
+    --vt-tint: #ffe6de;
+    --vt-band: #f3f1ef;
+
+    --vp-font-family-base: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+    --vp-font-family-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace;
+
+    /* Darker than the logo coral, so links reach 4.5:1 on white. */
+    --vp-c-brand-1: #b93a1d;
+    --vp-c-brand-2: #a83216;
+    --vp-c-brand-3: #b93a1d;
+    --vp-c-brand-soft: rgb(239 106 76 / 0.14);
+
+    --vp-code-block-bg: var(--vt-dark-deep);
+    --vp-code-copy-code-bg: var(--vt-dark-bg);
+    --vp-code-copy-code-hover-bg: var(--vt-dark-border);
+    --vp-code-copy-code-border-color: var(--vt-dark-border);
+    --vp-code-copy-code-hover-border-color: var(--vt-dark-border);
+    --vp-code-copy-code-active-text: var(--vt-dark-muted);
+    --vp-code-block-color: var(--vt-dark-muted);
+    --vp-code-lang-color: var(--vt-dark-muted);
+    --vp-code-line-highlight-color: rgb(239 106 76 / 0.18);
+    --vp-code-tab-bg: var(--vt-dark-bg);
+    --vp-code-tab-divider: var(--vt-dark-deep);
+    --vp-code-tab-text-color: var(--vt-dark-muted);
+    --vp-code-tab-hover-text-color: var(--vt-dark-fg);
+    --vp-code-tab-active-text-color: var(--vt-dark-fg);
+    --vp-code-tab-active-bar-color: var(--vt-coral);
+}
+
+.dark {
+    --vp-c-brand-1: #ff9a80;
+    --vp-c-brand-2: #ffb3a0;
+    --vp-c-brand-3: #b93a1d;
+    --vp-c-brand-soft: rgb(239 106 76 / 0.18);
+
+    --vt-tint: #3a211b;
+    --vt-band: #202127;
+}
+
+.vp-doc h1 {
+    font-size: 2.5rem;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+}
+
+/* Landing page */
+.vt-wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-inline: 24px;
+}
+
+.vt-section {
+    padding-block: 72px;
+}
+
+.vt-heading {
+    margin: 0;
+    font-size: clamp(1.9rem, 4vw, 2.4rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
+
+/*
+ * Navigation over the dark hero. VitePress fixes the bar from 960px up and marks it
+ * with .top while the page is not scrolled.
+ */
+@media (min-width: 960px) {
+    .Layout.vt-home .VPContent {
+        padding-top: 0;
+    }
+
+    .Layout.vt-home .vt-hero {
+        padding-top: calc(var(--vp-nav-height) + 48px);
+    }
+}
+
+@media (max-width: 959px) {
+    .Layout.vt-home .VPNav {
+        background-color: var(--vt-dark-bg);
+    }
+}
+
+.Layout.vt-home .VPNavBar.top:not(.screen-open) {
+    --vp-nav-bg-color: transparent;
+    --vp-c-gutter: transparent;
+}
+
+/* Only the bar's own items: set on the bar, these would reach its flyout menus. */
+.Layout.vt-home .VPNavBar.top:not(.screen-open) :is(
+    .VPNavBarTitle,
+    .VPNavBarMenu,
+    .VPNavBarSearch,
+    .VPNavBarAppearance,
+    .VPNavBarSocialLinks,
+    .VPNavBarHamburger
+),
+.Layout.vt-home .VPNavBar.top:not(.screen-open) .VPNavBarExtra > .button {
+    --vp-c-text-1: var(--vt-dark-fg);
+    --vp-c-text-2: var(--vt-dark-muted);
+    --vp-c-brand-1: var(--vt-peach);
+    --vp-c-divider: var(--vt-dark-border);
+    --vp-c-bg-alt: rgb(255 255 255 / 0.08);
+    --vp-input-border-color: var(--vt-dark-border);
+    --vp-input-switch-bg-color: rgb(255 255 255 / 0.08);
+}
+
+.Layout.vt-home .VPNavBar.top:not(.screen-open) .VPNavBarExtra:hover {
+    color: var(--vt-dark-fg);
+}
