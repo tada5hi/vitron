@@ -9,24 +9,19 @@ import { getRandomPort } from 'get-port-please';
 import type { Plugin } from 'vite';
 import {
     afterEach,
-    beforeEach,
-    describe,
     expect,
     it,
     vi,
 } from 'vitest';
 import { createRenderer } from '../../../src/apps/renderer/dev';
-import * as orphans from '../../../src/apps/renderer/orphans';
 import * as rendererConfig from '../../../src/apps/renderer/config';
 import * as processes from '../../../src/apps/renderer/ps';
 import { buildConfig } from '../../../src/config/utils/build';
 
 const HOST = '127.0.0.1';
-// A worker that a failed test leaves behind must not keep the test run open.
-const EXPIRE = 'setTimeout(() => process.exit(), 30_000);';
 const isWindows = process.platform === 'win32';
 
-const projects: string[] = [];
+let projects: string[] = [];
 const externalRenderers: ChildProcess[] = [];
 const workerGroups: number[] = [];
 
@@ -56,11 +51,12 @@ afterEach(async () => {
         killGroup(pid);
     }
 
-    await Promise.all(projects.splice(0).map((project) => fs.rm(project, {
-        recursive: true, 
-        force: true, 
-        maxRetries: 10, 
+    await Promise.all(projects.map((project) => fs.rm(project, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
     })));
+    projects = [];
 });
 
 async function createViteRenderer(plugins: Plugin[] = []) {
@@ -98,20 +94,12 @@ function spawnExternalRenderer(port: number, body: string, onTerminate = 'proces
 
 function spawnLauncher(port: number, options: { exit?: boolean, ignoreSigterm?: boolean } = {}) {
     const worker = `
-        ${EXPIRE}
         ${options.ignoreSigterm ? "process.on('SIGTERM', () => {});" : ''}
         require('node:http').createServer((_request, response) => response.end('worker')).listen(${port}, ${JSON.stringify(HOST)});
     `;
-    // The renderer polls every 100 ms, so it sees the worker before the launcher exits.
-    const exitAfterReady = `
-        const poll = () => fetch('http://${HOST}:${port}').then(() => setTimeout(() => process.exit(0), 1000), () => setTimeout(poll, 50));
-
-        poll();
-    `;
-    // On Windows, Node ends its non-detached children when it exits; a shell does not.
     const child = spawn(process.execPath, ['-e', `
-        require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}], { stdio: 'ignore', detached: ${isWindows} });
-        ${options.exit ? exitAfterReady : 'setInterval(() => {}, 1000);'}
+        require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}], { stdio: 'ignore' });
+        ${options.exit ? 'setTimeout(() => process.exit(0), 200);' : 'setInterval(() => {}, 1000);'}
     `], { stdio: 'ignore', detached: process.platform !== 'win32' });
 
     externalRenderers.push(child);
@@ -371,15 +359,16 @@ it('stop frees a port held by a worker of the launcher', async () => {
     await expect(bindPort(port)).resolves.toBeUndefined();
 });
 
-it('stop frees the port when the launcher already exited', async () => {
+it('stop frees the port when the launcher already exited', async ({ skip }) => {
+    skip(isWindows, 'On Windows, a worker outlives a launcher that exits first.');
+
     const port = await getRandomPort(HOST);
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
-    const spawnProcess = vi.spyOn(processes, 'spawnRendererProcess').mockImplementation(() => spawnLauncher(port, { exit: true }));
+    const launcher = spawnLauncher(port, { exit: true });
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(launcher);
 
     await renderer.start();
-
-    const launcher = spawnProcess.mock.results[0].value as ChildProcess;
-
     await once(launcher, 'close');
     await waitForPort(port);
 
@@ -387,51 +376,16 @@ it('stop frees the port when the launcher already exited', async () => {
     await expect(bindPort(port)).resolves.toBeUndefined();
 });
 
-it('stop frees the port when the shell of a custom command already exited', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vitron-renderer-'));
-    const port = await getRandomPort(HOST);
+it('kills a worker that ignores SIGTERM after the launcher exits', async ({ skip }) => {
+    skip(isWindows, 'On Windows, a worker outlives a launcher that exits first.');
 
-    projects.push(root);
-    await fs.writeFile(path.join(root, 'worker.cjs'), `
-        ${EXPIRE}
-        require('node:http').createServer((_request, response) => response.end('worker')).listen(${port}, ${JSON.stringify(HOST)});
-    `);
-    await fs.writeFile(path.join(root, 'wait.cjs'), `
-        setInterval(() => require('node:fs').existsSync('ready') && process.exit(0), 50);
-    `);
-
-    const spawnProcess = vi.spyOn(processes, 'spawnRendererProcess');
-    const renderer = createRenderer(buildConfig({
-        rootPath: root,
-        port,
-        rendererDevCommand: () => `${isWindows ? 'start "" /b node worker.cjs' : 'node worker.cjs'} & node wait.cjs`,
-    }));
-
-    await renderer.start();
-
-    const shell = spawnProcess.mock.results[0].value as ChildProcess;
-
-    workerGroups.push(shell.pid!);
-
-    const closed = once(shell, 'close');
-
-    await fs.writeFile(path.join(root, 'ready'), '');
-    await closed;
-    await waitForPort(port);
-
-    await renderer.stop();
-    await expect(bindPort(port)).resolves.toBeUndefined();
-});
-
-it('kills a worker that ignores SIGTERM after the launcher exits', async () => {
     const port = await getRandomPort(HOST);
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
-    const spawnProcess = vi.spyOn(processes, 'spawnRendererProcess').mockImplementation(() => spawnLauncher(port, { exit: true, ignoreSigterm: true }));
+    const launcher = spawnLauncher(port, { exit: true, ignoreSigterm: true });
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(launcher);
 
     await renderer.start();
-
-    const launcher = spawnProcess.mock.results[0].value as ChildProcess;
-
     await once(launcher, 'close');
     await waitForPort(port);
 
@@ -441,51 +395,6 @@ it('kills a worker that ignores SIGTERM after the launcher exits', async () => {
     expect(Date.now() - startedAt).toBeLessThan(7000);
     await expect(bindPort(port)).resolves.toBeUndefined();
 }, 15_000);
-
-describe('when Windows cannot look for the orphans of an exited launcher', () => {
-    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
-    const failure = new Error('no snapshot');
-
-    beforeEach(() => {
-        Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
-        vi.spyOn(orphans, 'terminateOrphans').mockRejectedValue(failure);
-    });
-
-    afterEach(() => {
-        Object.defineProperty(process, 'platform', platform);
-    });
-
-    function exitedChild() {
-        return Object.assign(new ChildProcess(), { pid: 999_999, exitCode: 0 });
-    }
-
-    it('stop rejects', async () => {
-        const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));
-
-        vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(exitedChild());
-        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('renderer ready'));
-        await renderer.start();
-
-        await expect(renderer.stop()).rejects.toBe(failure);
-        expect(renderer.up()).toBe(false);
-    });
-
-    it('a failed startup keeps its own error and warns', async () => {
-        const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));
-        const child = exitedChild();
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-        vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(child);
-        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('connection refused'));
-
-        const startup = renderer.start();
-
-        child.emit('exit', 3, null);
-
-        await expect(startup).rejects.toThrow('exit code 3');
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining('no snapshot'));
-    });
-});
 
 async function startFakeGroup() {
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));

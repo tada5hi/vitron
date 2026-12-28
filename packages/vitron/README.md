@@ -241,6 +241,7 @@ The files land next to each build output, such as `.vitron/renderer/third-party-
 - **Missing dependencies fail packaging.** The scaffold sets `allowMissingDependencies: false`, so electron-builder rejects a production dependency that is not installed instead of only warning. The option needs electron-builder 26.16 or newer; remove it from `electron-builder.yml` for older versions.
 - **Process boundaries stay explicit.** Expose application-specific preload functions and register their main-process handlers before window loading.
 - **Config hooks receive Vite 8 options.** `mainConfig`, `preloadConfig` and `rendererConfig` see Vitron's bundler settings under `build.rolldownOptions`, and must return theirs there. A `build.rollupOptions` value from a hook is ignored, so an `external` set that way gets bundled.
+- **Keep custom renderer commands in the foreground on Windows.** If a `rendererDevCommand` starts a background process and then exits, stopping `vitron dev` leaves that process running and its port in use.
 - **Default imports of `__esModule` packages changed.** In main and preload builds, `import dep from 'cjs-dep'` of an external CommonJS package that sets `__esModule` now gives `exports.default`; with Vite 7 it was the whole module object. Nothing warns about this.
 - **Two plugin failures behave differently in `vitron dev`.** A plugin `options` hook that throws ends the CLI with exit code 1 and a stack trace, without normal session cleanup. An error thrown from a `closeWatcher` hook is not reported.
 
