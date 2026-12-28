@@ -54,7 +54,7 @@ export default defineConfig({
             },
             {
                 text: 'Reference', 
-                link: '/reference/cli', 
+                link: '/reference/', 
                 activeMatch: '^/reference/', 
             },
         ],
@@ -88,7 +88,10 @@ export default defineConfig({
                 },
                 {
                     text: 'Migration',
-                    items: [{ text: 'From Vitron 2', link: '/guide/migration-v2' }],
+                    items: [
+                        { text: 'An existing Electron app', link: '/guide/existing-app' },
+                        { text: 'From Vitron 2', link: '/guide/migration-v2' },
+                    ],
                 },
             ],
             '/recipes/': [
@@ -113,6 +116,8 @@ export default defineConfig({
                     text: 'Shipping',
                     items: [
                         { text: 'Package for each platform', link: '/recipes/packaging' },
+                        { text: 'Test your app', link: '/recipes/testing' },
+                        { text: 'Build on GitHub Actions', link: '/recipes/ci' },
                         { text: 'List bundled licenses', link: '/recipes/licenses' },
                     ],
                 },
@@ -121,6 +126,7 @@ export default defineConfig({
                 {
                     text: 'Reference',
                     items: [
+                        { text: 'Overview', link: '/reference/' },
                         { text: 'CLI', link: '/reference/cli' },
                         { text: 'Configuration', link: '/reference/configuration' },
                         { text: 'Runtime helpers', link: '/reference/runtime' },

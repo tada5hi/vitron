@@ -40,6 +40,25 @@ const { frontmatter } = useData();
         </div>
     </section>
 
+    <section class="vt-section features">
+        <div class="vt-wrap">
+            <h2 class="vt-heading">
+                {{ frontmatter.features.title }}
+            </h2>
+            <dl>
+                <div
+                    v-for="item in frontmatter.features.items"
+                    :key="item.name"
+                >
+                    <dt>{{ item.name }}</dt>
+                    <dd class="muted">
+                        {{ item.text }}
+                    </dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+
     <section class="vt-section recipes">
         <div class="vt-wrap split">
             <div>
@@ -130,8 +149,14 @@ dd {
     white-space: nowrap;
 }
 
-.recipes {
+.features {
     background: var(--vt-band);
+}
+
+.features dl {
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: 32px 48px;
+    margin-top: 36px;
 }
 
 .recipes .vt-heading + p {

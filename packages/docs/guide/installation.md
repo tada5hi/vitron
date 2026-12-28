@@ -21,6 +21,8 @@ The [quick start](/guide/quick-start) explains what you get.
 
 ## Existing project
 
+Already have an Electron app? Follow [Move an existing Electron app](/guide/existing-app) instead.
+
 Install Vitron with its two companions:
 
 ```sh

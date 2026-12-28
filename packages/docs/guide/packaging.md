@@ -29,7 +29,7 @@ The scaffold packages `package.json`, the `.vitron` directory and your productio
 
 In an npm workspace, Electron may be installed in the root `node_modules`, where electron-builder does not look for its version. Write the configuration in JavaScript and read the version from the installed package:
 
-<<< @/../../examples/vanilla/electron-builder.mjs
+<<< @/../../examples/vanilla/electron-builder.mjs{js}
 
 Then pass its name to the build:
 

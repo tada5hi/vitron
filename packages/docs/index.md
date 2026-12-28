@@ -29,6 +29,15 @@ commands:
     - name: Package
       text: Builds all three processes, then hands them to electron-builder.
       command: npx vitron build
+features:
+  title: Built in, so you don't have to
+  items:
+    - { name: Nuxt and Next.js, text: Found in your dependencies and packaged as static pages. }
+    - { name: Any Vite plugin, text: 'Vue, React and the rest work in the built-in renderer.' }
+    - { name: Storage that stays, text: 'One fixed address, so cookies and localStorage survive every launch.' }
+    - { name: One call to load the page, text: serve() works in development and in the packaged app. }
+    - { name: Clean shutdown, text: Quit the app and the development server stops with it. }
+    - { name: Your packaging, text: 'electron-builder does the work, with your settings.' }
 recipes:
   title: Recipes for the next step
   text: Each recipe solves one task, starting from the app that vitron init creates.
@@ -40,6 +49,8 @@ recipes:
     - { name: Open several windows, text: 'One renderer, a different view in each window.', link: /recipes/several-windows }
     - { name: Talk to a backend, text: CORS for an app without a public address., link: /recipes/backend }
     - { name: Package for each platform, text: 'App identity, targets and flags.', link: /recipes/packaging }
+    - { name: Test your app, text: Start the packaged app with Playwright., link: /recipes/testing }
+    - { name: Build on GitHub Actions, text: 'Windows, macOS and Linux from one workflow.', link: /recipes/ci }
     - { name: List bundled licenses, text: A license file for each process., link: /recipes/licenses }
 ---
 

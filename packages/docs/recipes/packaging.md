@@ -53,7 +53,7 @@ npx vitron build --flags linux,x64
 ```
 
 ::: tip Build on the platform you build for
-macOS apps can only be signed on macOS, and native modules are easiest to build on their own platform. A CI job for each platform is the reliable way to get all three.
+macOS apps can only be signed on macOS, and native modules are easiest to build on their own platform. A CI job for each platform is the reliable way to get all three. [Build on GitHub Actions](/recipes/ci) shows one.
 :::
 
 ## Check it

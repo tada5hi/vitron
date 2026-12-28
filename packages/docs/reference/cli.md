@@ -50,6 +50,6 @@ npx vitron build --flags mac,x64
 | `--config`, `-c` | `electron-builder.yml` | Name of the electron-builder configuration file |
 | `--flags`, `-f` | None | Platforms and architectures, separated by commas |
 
-The flags are `all`, `mac`, `win`, `linux`, `ia32`, `x64`, `armv7l` and `arm64`. Each one is passed to electron-builder with a leading `--`, so `--flags mac,x64` becomes `--mac --x64`.
+The flags are `all`, `mac`, `win`, `linux`, `ia32`, `x64`, `armv7l` and `arm64`. Each one is passed to electron-builder with a leading `--`, so `--flags mac,x64` becomes `--mac --x64`. That also works for its other switches: `--flags dir` packages the app without an installer.
 
 The command fails if a build or electron-builder fails.

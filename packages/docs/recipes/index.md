@@ -17,4 +17,6 @@ Each recipe solves one task and ends with a way to check that it worked. They st
 ## Ship it
 
 - [Package for each platform](/recipes/packaging): app identity, targets and flags.
+- [Test your app](/recipes/testing): start the packaged app with Playwright.
+- [Build on GitHub Actions](/recipes/ci): get files for Windows, macOS and Linux.
 - [List bundled licenses](/recipes/licenses): create a license file for each process.
