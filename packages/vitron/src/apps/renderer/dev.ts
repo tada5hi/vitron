@@ -13,6 +13,7 @@ import { createServer } from 'vite';
 import type { UserConfig, ViteDevServer } from 'vite';
 import type { Config } from '../../config';
 import { EnvironmentName } from '../../constants';
+import { terminateOrphans } from './orphans';
 import { spawnRendererProcess } from './ps';
 import { buildRendererConfig } from './config';
 
@@ -22,6 +23,12 @@ type RendererProcess = {
     restart: (signal?: AbortSignal) => Promise<void>
     up: () => boolean,
     reload: (signal?: AbortSignal) => Promise<void>
+};
+
+type Launcher = {
+    child: ChildProcess,
+    startedAt: number,
+    exitedAt?: number,
 };
 
 function killProcess(child: ChildProcess) {
@@ -88,7 +95,11 @@ async function terminateGroup(pid: number) : Promise<void> {
     }
 }
 
-function terminateProcess(child: ChildProcess) : Promise<void> {
+function terminateProcess({
+    child,
+    startedAt,
+    exitedAt = Date.now(),
+}: Launcher) : Promise<void> {
     const { pid } = child;
 
     if (!pid) {
@@ -105,7 +116,11 @@ function terminateProcess(child: ChildProcess) : Promise<void> {
     if (child.exitCode !== null || child.signalCode !== null) {
         killProcess(child);
 
-        return Promise.resolve();
+        return terminateOrphans({
+            pid,
+            startedAt,
+            exitedAt,
+        });
     }
 
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -123,14 +138,15 @@ function terminateProcess(child: ChildProcess) : Promise<void> {
 }
 
 export function createRenderer(config: Config) : RendererProcess {
-    let myProcess : ChildProcess | undefined;
+    let myProcess : Launcher | undefined;
     let closing : Promise<void> | undefined;
 
     let viteConfig : UserConfig | undefined;
     let viteServer: ViteDevServer | undefined;
     let removeAbortListener: (() => void) | undefined;
 
-    const waitForProcess = async (child: ChildProcess, signal?: AbortSignal) : Promise<void> => {
+    const waitForProcess = async (launcher: Launcher, signal?: AbortSignal) : Promise<void> => {
+        const { child } = launcher;
         const url = `http://localhost:${config.get('port')}`;
         const launch = new AbortController();
         const waiting = AbortSignal.any([
@@ -173,7 +189,10 @@ export function createRenderer(config: Config) : RendererProcess {
         } catch (error) {
             // The termination's own close must not be reported as an early exit, and a failed kill must not hide the startup error.
             ignoreExit();
-            await terminateProcess(child).catch(() => undefined);
+            await terminateProcess(launcher).catch((cause) => {
+                // eslint-disable-next-line no-console
+                console.warn(`Could not clean up after the failed renderer startup: ${cause.message}`);
+            });
 
             if (signal?.aborted) {
                 throw signal.reason;
@@ -235,11 +254,18 @@ export function createRenderer(config: Config) : RendererProcess {
 
         signal?.throwIfAborted();
 
+        const startedAt = Date.now();
         const child = spawnRendererProcess(config);
 
         if (child) {
-            await waitForProcess(child, signal);
-            myProcess = child;
+            const launcher : Launcher = { child, startedAt };
+
+            child.once('exit', () => {
+                launcher.exitedAt = Date.now();
+            });
+
+            await waitForProcess(launcher, signal);
+            myProcess = launcher;
 
             return;
         }

@@ -9,11 +9,14 @@ import { getRandomPort } from 'get-port-please';
 import type { Plugin } from 'vite';
 import {
     afterEach,
+    beforeEach,
+    describe,
     expect,
     it,
     vi,
 } from 'vitest';
 import { createRenderer } from '../../../src/apps/renderer/dev';
+import * as orphans from '../../../src/apps/renderer/orphans';
 import * as rendererConfig from '../../../src/apps/renderer/config';
 import * as processes from '../../../src/apps/renderer/ps';
 import { buildConfig } from '../../../src/config/utils/build';
@@ -23,7 +26,7 @@ const HOST = '127.0.0.1';
 const EXPIRE = 'setTimeout(() => process.exit(), 30_000);';
 const isWindows = process.platform === 'win32';
 
-let projects: string[] = [];
+const projects: string[] = [];
 const externalRenderers: ChildProcess[] = [];
 const workerGroups: number[] = [];
 
@@ -53,12 +56,11 @@ afterEach(async () => {
         killGroup(pid);
     }
 
-    await Promise.all(projects.map((project) => fs.rm(project, {
+    await Promise.all(projects.splice(0).map((project) => fs.rm(project, {
         recursive: true, 
         force: true, 
         maxRetries: 10, 
     })));
-    projects = [];
 });
 
 async function createViteRenderer(plugins: Plugin[] = []) {
@@ -439,6 +441,51 @@ it('kills a worker that ignores SIGTERM after the launcher exits', async () => {
     expect(Date.now() - startedAt).toBeLessThan(7000);
     await expect(bindPort(port)).resolves.toBeUndefined();
 }, 15_000);
+
+describe('when Windows cannot look for the orphans of an exited launcher', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const failure = new Error('no snapshot');
+
+    beforeEach(() => {
+        Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+        vi.spyOn(orphans, 'terminateOrphans').mockRejectedValue(failure);
+    });
+
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', platform);
+    });
+
+    function exitedChild() {
+        return Object.assign(new ChildProcess(), { pid: 999_999, exitCode: 0 });
+    }
+
+    it('stop rejects', async () => {
+        const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));
+
+        vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(exitedChild());
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('renderer ready'));
+        await renderer.start();
+
+        await expect(renderer.stop()).rejects.toBe(failure);
+        expect(renderer.up()).toBe(false);
+    });
+
+    it('a failed startup keeps its own error and warns', async () => {
+        const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));
+        const child = exitedChild();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+        vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(child);
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('connection refused'));
+
+        const startup = renderer.start();
+
+        child.emit('exit', 3, null);
+
+        await expect(startup).rejects.toThrow('exit code 3');
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('no snapshot'));
+    });
+});
 
 async function startFakeGroup() {
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: 9000 }));
