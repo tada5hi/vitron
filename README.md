@@ -8,6 +8,8 @@
 </p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="#examples">Examples</a> · <a href="#connect-your-renderer-to-electron">Preload bridge</a> · <a href="#dig-deeper">Dig deeper</a> · <a href="#development">Development</a></p>
 
+<p align="center"><img src=".github/assets/demo.gif" width="800" alt="Demo: npx vitron init creates an app, npm install and npm run dev open it in an Electron window, and changing the title in src/renderer/main.ts updates the open window right away."></p>
+
 ---
 
 > [!NOTE]
