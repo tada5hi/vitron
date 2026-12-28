@@ -13,7 +13,6 @@ import { app } from 'electron';
 import { createHandler } from '@routup/assets';
 import { App } from 'routup';
 import { toNodeHandler } from 'routup/node';
-import type { RequestListener } from 'node:http';
 import type { BrowserWindow } from 'electron';
 import type { ServeOptions } from './types';
 
@@ -42,7 +41,7 @@ export async function serve(
 
     router.use('/', createHandler(options.directory || defaultDirectory));
 
-    const server = createServer(toNodeHandler(router) as RequestListener);
+    const server = createServer(toNodeHandler(router));
 
     const stop = async () => new Promise<void>((resolve, reject) => {
         if (!server.listening) {

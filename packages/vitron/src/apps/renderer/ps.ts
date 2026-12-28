@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { spawn as spawnShell } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import process from 'node:process';
 import { spawn } from 'cross-spawn';
@@ -26,12 +25,9 @@ export function spawnRendererProcess(
     const command = config.get('rendererDevCommand');
 
     if (command) {
-        // cross-spawn reads a shell run without a resolved file as a missing command and turns exit status 1 into ENOENT on Windows.
-        return spawnShell(command(config.get()), {
+        return spawn(command(config.get()), {
+            ...execOptions,
             shell: true,
-            cwd: config.get('rootPath'),
-            stdio: 'inherit',
-            detached: process.platform !== 'win32',
         });
     }
 
