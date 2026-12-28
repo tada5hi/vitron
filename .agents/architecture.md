@@ -6,7 +6,7 @@ README visuals live in `packages/vitron/assets/` and ship with the package; both
 
 | Source | Responsibility |
 | --- | --- |
-| `src/cli/` | `init`, `dev` and `build` command orchestration |
+| `src/cli/` | `init`, `dev` and `build` commands, defined with citty |
 | `src/config/` | Project configuration and framework detection |
 | `src/apps/dev.ts` | Own development startup, rebuild reactions and resource cleanup |
 | `src/apps/{main,preload,renderer}/` | Per-process Vite configuration, builds and the renderer development adapter |

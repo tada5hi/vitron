@@ -1,10 +1,11 @@
+import { runCommand } from 'citty';
 import {
     afterEach,
     expect,
     it,
     vi,
 } from 'vitest';
-import { DevCommand } from '../../../src/cli/dev';
+import { defineDevCommand } from '../../../src/cli/dev';
 import { createConfig } from '../../../src/config';
 import type * as configModule from '../../../src/config';
 
@@ -28,7 +29,7 @@ it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const)('aborts the session
         release = resolve;
     }));
 
-    const running = new DevCommand().handler({ root: '/project', port: null } as any);
+    const running = runCommand(defineDevCommand(), { rawArgs: ['--root', '/project'] });
 
     await vi.waitFor(() => expect(runDevelopmentSession).toHaveBeenCalled());
 
@@ -52,12 +53,12 @@ it('uses --port', async () => {
     vi.mocked(createConfig).mockResolvedValueOnce(config as any);
     runDevelopmentSession.mockResolvedValueOnce(undefined);
 
-    await new DevCommand().handler({ root: '/project', port: '4000' } as any);
+    await runCommand(defineDevCommand(), { rawArgs: ['--root', '/project', '--port', '4000'] });
 
     expect(config).toMatchObject({ port: 4000 });
 });
 
 it.each(['abc', '4000.5', '0x1F90', '0', '65536'])('rejects --port %s without starting a session', async (port) => {
-    await expect(new DevCommand().handler({ root: '/project', port } as any)).rejects.toThrow('Invalid port');
+    await expect(runCommand(defineDevCommand(), { rawArgs: ['--root', '/project', '--port', port] })).rejects.toThrow('Invalid port');
     expect(runDevelopmentSession).not.toHaveBeenCalled();
 });
