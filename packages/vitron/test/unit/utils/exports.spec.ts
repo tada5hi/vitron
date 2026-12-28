@@ -54,5 +54,5 @@ it('runs the package root through its ESM export', async () => {
     });
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('Usage: vitron');
+    expect(result.stdout).toContain('USAGE vitron');
 });

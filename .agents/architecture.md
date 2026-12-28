@@ -6,7 +6,7 @@ README visuals live in `packages/vitron/assets/` and ship with the package; both
 
 | Source | Responsibility |
 | --- | --- |
-| `src/cli/` | `init`, `dev` and `build` command orchestration |
+| `src/cli/` | `init`, `dev` and `build` commands, defined with citty |
 | `src/config/` | Project configuration and framework detection |
 | `src/apps/dev.ts` | Own development startup, rebuild reactions and resource cleanup |
 | `src/apps/{main,preload,renderer}/` | Per-process Vite configuration, builds and the renderer development adapter |
@@ -17,6 +17,8 @@ README visuals live in `packages/vitron/assets/` and ship with the package; both
 | `src/exports/renderer/` | Retrieve a value exposed by the preload |
 
 The package publishes the root CLI/library and `vitron/main`, `vitron/preload`, `vitron/renderer` subpaths. Preserve their ESM JavaScript and declaration export targets. Build and release caches must retain all four output directories: `dist`, `main`, `preload` and `renderer`.
+
+citty ignores unknown options, missing values, repeated options and stray arguments. Every command passes its raw arguments to `assertArgs`, which rejects them.
 
 `runDevelopmentSession` owns `vitron dev`. It starts the main build, optional preload build, renderer readiness and Electron in order; its state is one abort controller linked to the CLI's signal and a stack of cleanups. SIGINT, SIGTERM, SIGHUP and SIGQUIT cancel startup and the running session and allow a natural exit. A startup failure or rejected restart/reload aborts with that error. Cleanup runs in reverse order, stops Electron first, attempts every step and rejects with the original failure. Main rebuilds restart running Electron after the previous process closes; preload rebuilds reload a ready renderer; neither reaction runs after an abort. Later compilation errors keep watching. Rolldown reports a throwing plugin `options` hook as an unhandled rejection, which crashes the CLI with exit code 1 instead of reaching `ready`, and it drops `closeWatcher` failures. When a spawned Electron process exits without a stop or restart request, the session ends: exit code 0 resolves it, any other code or a signal rejects it, and cleanup runs as for an abort. A closed window with the app still alive does not end it.
 

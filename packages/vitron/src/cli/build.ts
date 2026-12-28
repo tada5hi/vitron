@@ -6,7 +6,7 @@
  */
 
 import type { SpawnSyncOptions } from 'node:child_process';
-import type { Arguments, Argv, CommandModule } from 'yargs';
+import { defineCommand } from 'citty';
 import { spawnSync } from 'cross-spawn';
 import { buildMainApp } from '../apps/main';
 import { buildPreloadApp } from '../apps/preload';
@@ -15,96 +15,104 @@ import { createConfig } from '../config';
 import { EnvironmentName } from '../constants';
 import { buildRendererApp } from '../apps/renderer';
 import { logStep, logSuccess } from '../utils';
+import { assertArgs } from './args';
 
-import type { IBuildArguments } from './types';
+const FLAGS = ['all', 'mac', 'win', 'linux', 'ia32', 'x64', 'armv7l', 'arm64'];
 
+const ARGS = {
+    root: {
+        type: 'string',
+        alias: 'r',
+        default: process.cwd(),
+        description: 'Path to your project root directory.',
+    },
+    flags: {
+        type: 'string',
+        alias: 'f',
+        valueHint: FLAGS.join('|'),
+        description: 'Specify platform(s) and architecture(s) to build the application for.',
+    },
+    config: {
+        type: 'string',
+        alias: 'c',
+        default: 'electron-builder.yml',
+        description: 'Name of the electron-builder configuration file.',
+    },
+} as const;
 
+export function defineBuildCommand() {
+    return defineCommand({
+        meta: {
+            name: 'build',
+            description: 'Build application for production.',
+        },
+        args: ARGS,
+        async run({ args, rawArgs }) {
+            const flags = assertArgs(rawArgs, ARGS, 'flags');
+            const invalidFlag = flags.find((flag) => !FLAGS.includes(flag));
 
-export class BuildCommand implements CommandModule {
-    command = 'build';
+            if (invalidFlag !== undefined) {
+                throw new Error(`Invalid flag '${invalidFlag}'. Expected one of: ${FLAGS.join(', ')}.`);
+            }
 
-    describe = 'Build application for production.';
+            const builderArgs : string[] = [];
 
-    builder(args: Argv) {
-        return args
-            .option('root', {
-                alias: 'r',
-                default: process.cwd(),
-                describe: 'Path to your project root directory.',
-            })
-            .option('flags', {
-                type: 'array',
-                alias: 'f',
-                default: [],
-                describe: 'Specify platform(s) and architecture(s) to build the application for.',
-                choices: ['all', 'mac', 'win', 'linux', 'ia32', 'x64', 'armv7l', 'arm64'],
-            })
-            .option('config', {
-                alias: 'c',
-                default: 'electron-builder.yml',
-                describe: 'Name of the electron-builder configuration file.',
-            });
-    }
+            // Project directory
+            const rootPath = args.root || process.cwd();
 
-    async handler(raw: Arguments) {
-        const args : IBuildArguments = raw as IBuildArguments;
-        const builderArgs : string[] = [];
+            builderArgs.push(...['--project', rootPath]);
 
-        // Project directory
-        const rootPath = args.root || process.cwd();
+            // Config
+            const config = await createConfig(rootPath);
 
-        builderArgs.push(...['--project', rootPath]);
+            config.env = EnvironmentName.PRODUCTION;
 
-        // Config
-        const config = await createConfig(rootPath);
+            const configFileName = args.config || 'electron-builder.yml';
 
-        config.env = EnvironmentName.PRODUCTION;
+            builderArgs.push(...['--config', configFileName]);
 
-        const configFileName = args.config || 'electron-builder.yml';
+            // Flags
+            const flagsMapped = flags.map((flag) => `--${flag}`);
 
-        builderArgs.push(...['--config', configFileName]);
+            builderArgs.push(...flagsMapped);
 
-        // Flags
-        const flagsMapped = args.flags.map((flag) => `--${flag}`);
+            // ----------------------------------------------------
 
-        builderArgs.push(...flagsMapped);
+            await clearBuildDirectory(config);
+            await createBuildDirectory(config);
 
-        // ----------------------------------------------------
+            // ----------------------------------------------------
 
-        await clearBuildDirectory(config);
-        await createBuildDirectory(config);
+            await buildRendererApp(config);
 
-        // ----------------------------------------------------
+            // ----------------------------------------------------
 
-        await buildRendererApp(config);
+            await buildMainApp(config);
 
-        // ----------------------------------------------------
+            // ----------------------------------------------------
 
-        await buildMainApp(config);
+            await buildPreloadApp(config);
 
-        // ----------------------------------------------------
+            // ----------------------------------------------------
 
-        await buildPreloadApp(config);
+            const spawnOptions: SpawnSyncOptions = {
+                cwd: rootPath,
+                stdio: 'inherit',
+            };
 
-        // ----------------------------------------------------
+            logStep('Packaging application');
 
-        const spawnOptions: SpawnSyncOptions = {
-            cwd: rootPath,
-            stdio: 'inherit',
-        };
+            const result = spawnSync('electron-builder', builderArgs, spawnOptions);
 
-        logStep('Packaging application');
+            if (result.error) {
+                throw result.error;
+            }
 
-        const result = spawnSync('electron-builder', builderArgs, spawnOptions);
+            if (result.status !== 0) {
+                throw new Error(`electron-builder exited with status ${result.status}.`);
+            }
 
-        if (result.error) {
-            throw result.error;
-        }
-
-        if (result.status !== 0) {
-            throw new Error(`electron-builder exited with status ${result.status}.`);
-        }
-
-        logSuccess('Build complete');
-    }
+            logSuccess('Build complete');
+        },
+    });
 }

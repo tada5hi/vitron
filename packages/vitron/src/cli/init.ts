@@ -7,12 +7,11 @@
 
 import path from 'node:path';
 import fs from 'node:fs';
-import type { Arguments, Argv, CommandModule } from 'yargs';
+import { defineCommand } from 'citty';
 import { createConfig, findConfigFiles } from '../config';
 import { ASSETS_PATH } from '../constants';
 import { ensureDirectoryExists, logStep, logSuccess } from '../utils';
-
-import type { IInitArguments } from './types';
+import { assertArgs } from './args';
 
 const CONFIG_TEMPLATE = 'vitron.config.mjs';
 
@@ -51,79 +50,80 @@ async function getFiles(dir: string, relativePath = '') : Promise<string[]> {
     return files;
 }
 
+const ARGS = {
+    root: {
+        type: 'string',
+        alias: 'r',
+        default: process.cwd(),
+        description: 'Path to your project root directory.',
+    },
+} as const;
 
+export function defineInitCommand() {
+    return defineCommand({
+        meta: {
+            name: 'init',
+            description: 'Init the application file structure.',
+        },
+        args: ARGS,
+        async run({ args, rawArgs }) {
+            assertArgs(rawArgs, ARGS);
 
-export class InitCommand implements CommandModule {
-    command = 'init';
+            // Project directory
+            let baseDirectoryPath = args.root || process.cwd();
 
-    describe = 'Init the application file structure.';
-
-    builder(args: Argv) {
-        return args
-            .option('root', {
-                alias: 'r',
-                default: process.cwd(),
-                describe: 'Path to your project root directory.',
-            });
-    }
-
-    async handler(raw: Arguments) {
-        const args: IInitArguments = raw as IInitArguments;
-
-        // Project directory
-        let baseDirectoryPath = args.root || process.cwd();
-
-        if (!path.isAbsolute(baseDirectoryPath)) {
-            baseDirectoryPath = path.join(process.cwd(), args.root);
-        }
-
-        // Config
-        const config = await createConfig(baseDirectoryPath);
-
-        const tplPath: string = path.join(ASSETS_PATH, 'templates');
-
-        const templateFiles = await getFiles(tplPath);
-
-        // All config files are merged, so a second one would override the settings of the project.
-        const hasConfigFile = (await findConfigFiles(baseDirectoryPath)).length > 0;
-
-        for (const templateFile of templateFiles) {
-            if (templateFile === CONFIG_TEMPLATE && hasConfigFile) {
-                logStep('Kept the existing vitron.config file');
-
-                continue;
+            if (!path.isAbsolute(baseDirectoryPath)) {
+                baseDirectoryPath = path.join(process.cwd(), args.root);
             }
 
-            const sourceFilePath = path.join(tplPath, templateFile);
-            const targetFile = TARGET_NAMES[templateFile] ?? templateFile;
+            // Config
+            const config = await createConfig(baseDirectoryPath);
 
-            const destinationFilePath = path.join(
-                config.rootPath,
-                targetFile,
-            );
+            const tplPath: string = path.join(ASSETS_PATH, 'templates');
 
-            const destinationDirectoryPath = path.dirname(destinationFilePath);
+            const templateFiles = await getFiles(tplPath);
 
-            await ensureDirectoryExists(destinationDirectoryPath);
+            // All config files are merged, so a second one would override the settings of the project.
+            const hasConfigFile = (await findConfigFiles(baseDirectoryPath)).length > 0;
 
-            try {
-                await fs.promises.access(destinationFilePath, fs.constants.F_OK | fs.constants.R_OK);
-                logStep(`Kept ${targetFile}`);
-            } catch {
-                const content = await fs.promises.readFile(
-                    path.join(sourceFilePath),
-                    { encoding: 'utf-8' },
+            for (const templateFile of templateFiles) {
+                if (templateFile === CONFIG_TEMPLATE && hasConfigFile) {
+                    logStep('Kept the existing vitron.config file');
+
+                    continue;
+                }
+
+                const sourceFilePath = path.join(tplPath, templateFile);
+                const targetFile = TARGET_NAMES[templateFile] ?? templateFile;
+
+                const destinationFilePath = path.join(
+                    config.rootPath,
+                    targetFile,
                 );
 
-                await fs.promises.writeFile(
-                    destinationFilePath,
-                    templateFile === 'package.json' ? await pinVitronVersion(content) : content,
-                    { encoding: 'utf-8' },
-                );
-                logSuccess(`Created ${targetFile}`);
+                const destinationDirectoryPath = path.dirname(destinationFilePath);
+
+                await ensureDirectoryExists(destinationDirectoryPath);
+
+                try {
+                    await fs.promises.access(destinationFilePath, fs.constants.F_OK | fs.constants.R_OK);
+                    logStep(`Kept ${targetFile}`);
+                } catch {
+                    const content = await fs.promises.readFile(
+                        path.join(sourceFilePath),
+                        { encoding: 'utf-8' },
+                    );
+
+                    await fs.promises.writeFile(
+                        destinationFilePath,
+                        templateFile === 'package.json' ? await pinVitronVersion(content) : content,
+                        { encoding: 'utf-8' },
+                    );
+                    logSuccess(`Created ${targetFile}`);
+                }
             }
-        }
 
-        logStep('Next steps: npm install, then npm run dev');
-    }
+            logStep('Next steps: npm install, then npm run dev');
+        },
+    });
 }

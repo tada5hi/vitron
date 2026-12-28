@@ -1,23 +1,28 @@
 #!/usr/bin/env node
 
-import yargs from 'yargs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { defineCommand, renderUsage, runMain } from 'citty';
 import {
-    BuildCommand,
-    DevCommand,
-    InitCommand,
+    defineBuildCommand,
+    defineDevCommand,
+    defineInitCommand,
     exitOnFailure,
 } from './cli';
+import { ASSETS_PATH } from './constants';
+import { logUsage } from './utils';
 
-// eslint-disable-next-line @typescript-eslint/no-unused-expressions
-yargs(process.argv.slice(2))
-    .scriptName('vitron')
-    .usage('Usage: $0 <command> [options]')
-    .demandCommand(1)
-    .command(exitOnFailure(new BuildCommand()))
-    .command(exitOnFailure(new DevCommand()))
-    .command(exitOnFailure(new InitCommand()))
-    .strict()
-    .alias('v', 'version')
-    .help('h')
-    .alias('h', 'help')
-    .argv;
+const manifest = JSON.parse(await fs.promises.readFile(path.join(ASSETS_PATH, '..', 'package.json'), 'utf-8'));
+
+runMain(defineCommand({
+    meta: {
+        name: 'vitron',
+        version: manifest.version,
+        description: 'Develop and build Electron applications with Vite.',
+    },
+    subCommands: {
+        build: exitOnFailure(defineBuildCommand()),
+        dev: exitOnFailure(defineDevCommand()),
+        init: exitOnFailure(defineInitCommand()),
+    },
+}), { showUsage: async (command, parent) => logUsage(await renderUsage(command, parent)) });

@@ -1,8 +1,9 @@
+import { runCommand } from 'citty';
 import { expect, it, vi } from 'vitest';
 import { buildMainApp } from '../../../src/apps/main';
 import { buildPreloadApp } from '../../../src/apps/preload';
 import { buildRendererApp } from '../../../src/apps/renderer';
-import { BuildCommand } from '../../../src/cli/build';
+import { defineBuildCommand } from '../../../src/cli/build';
 
 const { sync } = vi.hoisted(() => ({ sync: vi.fn() }));
 
@@ -16,12 +17,7 @@ vi.mock('../../../src/apps/utils', () => ({ clearBuildDirectory: vi.fn(), create
 it('propagates packaging failure instead of reporting a successful build', async () => {
     sync.mockReturnValueOnce({ status: 1 });
 
-    await expect(new BuildCommand().handler({
-        _: [],
-        $0: 'vitron',
-        root: '.',
-        flags: [],
-    }))
+    await expect(runCommand(defineBuildCommand(), { rawArgs: ['--root', '.'] }))
         .rejects.toThrow('electron-builder exited with status 1.');
 });
 
@@ -30,12 +26,7 @@ it('propagates a missing packaging executable', async () => {
 
     sync.mockReturnValueOnce({ error, status: null });
 
-    await expect(new BuildCommand().handler({
-        _: [],
-        $0: 'vitron',
-        root: '.',
-        flags: [],
-    })).rejects.toBe(error);
+    await expect(runCommand(defineBuildCommand(), { rawArgs: ['--root', '.'] })).rejects.toBe(error);
 });
 
 it('does not build main, preload or package after a renderer failure', async () => {
@@ -44,14 +35,17 @@ it('does not build main, preload or package after a renderer failure', async () 
     vi.clearAllMocks();
     vi.mocked(buildRendererApp).mockRejectedValueOnce(error);
 
-    await expect(new BuildCommand().handler({
-        _: [],
-        $0: 'vitron',
-        root: '.',
-        flags: [],
-    })).rejects.toBe(error);
+    await expect(runCommand(defineBuildCommand(), { rawArgs: ['--root', '.'] })).rejects.toBe(error);
 
     expect(buildMainApp).not.toHaveBeenCalled();
     expect(buildPreloadApp).not.toHaveBeenCalled();
     expect(sync).not.toHaveBeenCalled();
+});
+
+it('passes every --flags value to the packager', async () => {
+    sync.mockReturnValueOnce({ status: 0 });
+
+    await runCommand(defineBuildCommand(), { rawArgs: ['--root', '.', '--flags', 'mac', 'x64', '-f', 'arm64'] });
+
+    expect(sync.mock.lastCall?.[1].slice(-3).sort()).toEqual(['--arm64', '--mac', '--x64']);
 });

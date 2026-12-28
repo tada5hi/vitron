@@ -7,71 +7,69 @@
 
 import process from 'node:process';
 import { createLogger } from 'vite';
-import type { Arguments, Argv, CommandModule } from 'yargs';
+import { defineCommand } from 'citty';
 import { runDevelopmentSession } from '../apps/dev';
 import { createConfig, parsePort } from '../config';
 import { EnvironmentName } from '../constants';
+import { assertArgs } from './args';
 
-import type { IDevArguments } from './types';
+const ARGS = {
+    root: {
+        type: 'string',
+        alias: 'r',
+        default: process.cwd(),
+        description: 'Path to your project root directory.',
+    },
+    port: {
+        type: 'string',
+        alias: 'p',
+        description: 'Port of the application server in dev mode.',
+    },
+} as const;
 
+export function defineDevCommand() {
+    return defineCommand({
+        meta: {
+            name: 'dev',
+            description: 'Run application in dev mode.',
+        },
+        args: ARGS,
+        async run({ args, rawArgs }) {
+            assertArgs(rawArgs, ARGS);
 
+            const logger = createLogger();
 
-export class DevCommand implements CommandModule {
-    command = 'dev';
+            // Project directory
+            const baseDirectoryPath = args.root || process.cwd();
 
-    describe = 'Run application in dev mode.';
+            // Config
+            const config = await createConfig(baseDirectoryPath);
 
-    builder(args: Argv) {
-        return args
-            .option('root', {
-                alias: 'r',
-                default: process.cwd(),
-                describe: 'Path to your project root directory.',
-            })
-            .option('port', {
-                alias: 'p',
-                type: 'string',
-                requiresArg: true,
-                default: null,
-                describe: 'Port of the application server in dev mode.',
-            });
-    }
+            // Port
+            if (args.port !== undefined) {
+                // Anything but digits is passed on as typed, so the error names it.
+                config.port = parsePort(/^\d+$/.test(args.port) ? Number(args.port) : args.port);
+            }
 
-    async handler(raw: Arguments) {
-        const args = raw as IDevArguments;
+            config.env = EnvironmentName.DEVELOPMENT;
 
-        const logger = createLogger();
+            const controller = new AbortController();
+            const stop = () => controller.abort();
 
-        // Project directory
-        const baseDirectoryPath = args.root || process.cwd();
+            process.on('SIGINT', stop);
+            process.on('SIGTERM', stop);
+            // The renderer leads its own session, so terminal-generated signals miss it and it must be stopped explicitly.
+            process.on('SIGHUP', stop);
+            process.on('SIGQUIT', stop);
 
-        // Config
-        const config = await createConfig(baseDirectoryPath);
-
-        // Port
-        if (args.port !== null) {
-            // Anything but digits is passed on as typed, so the error names it.
-            config.port = parsePort(/^\d+$/.test(args.port) ? Number(args.port) : args.port);
-        }
-
-        config.env = EnvironmentName.DEVELOPMENT;
-
-        const controller = new AbortController();
-        const stop = () => controller.abort();
-
-        process.on('SIGINT', stop);
-        process.on('SIGTERM', stop);
-        // The renderer leads its own session, so terminal-generated signals miss it and it must be stopped explicitly.
-        process.on('SIGHUP', stop);
-        process.on('SIGQUIT', stop);
-
-        try {
-            await runDevelopmentSession(config, logger, controller.signal);
-        } finally {
-            process.removeListener('SIGINT', stop);
-            process.removeListener('SIGTERM', stop);
-            process.removeListener('SIGHUP', stop);
-            process.removeListener('SIGQUIT', stop);
-        }
-    }
+            try {
+                await runDevelopmentSession(config, logger, controller.signal);
+            } finally {
+                process.removeListener('SIGINT', stop);
+                process.removeListener('SIGTERM', stop);
+                process.removeListener('SIGHUP', stop);
+                process.removeListener('SIGQUIT', stop);
+            }
+        },
+    });
 }

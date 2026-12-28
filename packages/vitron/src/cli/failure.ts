@@ -6,18 +6,18 @@
  */
 
 import process from 'node:process';
-import type { CommandModule } from 'yargs';
+import type { ArgsDef, CommandDef } from 'citty';
 import { formatError } from '../utils';
 
 /**
- * Print a command's failure once and exit nonzero. Yargs would print it together with the usage text.
+ * Print a command's failure once and exit nonzero. citty would exit before a slow pipe took all of it.
  */
-export function exitOnFailure(command: CommandModule) : CommandModule {
-    const handler = command.handler.bind(command);
+export function exitOnFailure<T extends ArgsDef>(command: CommandDef<T>) : CommandDef<T> {
+    const { run } = command;
 
-    command.handler = async (args) => {
+    command.run = async (context) => {
         try {
-            await handler(args);
+            await run?.(context);
         } catch (error) {
             // process.exit() drops whatever a full pipe has not taken yet.
             await new Promise((resolve) => {
