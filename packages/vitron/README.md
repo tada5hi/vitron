@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/tada5hi/vitron/85a376f1a861881bc88455a386f7defef5ff7588/.github/assets/logo.svg" width="144" height="144" alt="Vitron: a desktop window connecting its renderer and host panes"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/tada5hi/vitron/85a376f1a861881bc88455a386f7defef5ff7588/.github/assets/logo.svg" width="144" height="144" alt="Vitron: a cat leaning over a desktop window"></p>
 <h1 align="center">Vitron</h1>
 <p align="center"><strong>This is a library to build beautiful (win, linux, mac) desktop apps for modern web projects with vite and electron.</strong></p>
 <p align="center">One CLI for renderer development, Electron watch builds and desktop packaging.</p>

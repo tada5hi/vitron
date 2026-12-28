@@ -1,4 +1,4 @@
-<p align="center"><img src=".github/assets/logo.svg" width="144" height="144" alt="Vitron: a desktop window connecting its renderer and host panes"></p>
+<p align="center"><img src=".github/assets/logo.svg" width="144" height="144" alt="Vitron: a cat leaning over a desktop window"></p>
 <h1 align="center">Vitron</h1>
 <p align="center">Build Windows, Linux and macOS desktop apps with Vite and Electron. Develop your renderer with Vite, watch Electron's main and preload code, and package your app with electron-builder.</p>
 <p align="center">

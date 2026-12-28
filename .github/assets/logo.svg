@@ -1,10 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="vitron-a-title vitron-a-desc">
-<title id="vitron-a-title">Vitron — Live desktop</title>
-<desc id="vitron-a-desc">A desktop window holds a lightning-shaped handoff between its renderer and host panes.</desc>
-<style>
-:root{--accent:#825bd4;--second:#20a4b2;--ink:#253447;--paper:#f7fafc;--line:#8394a7;--wash:#825bd418}
-@media(prefers-color-scheme:dark){:root{--ink:#e4ebf3;--paper:#182332;--line:#8495aa;--wash:#825bd422}}
-.a{stroke:var(--accent)}.b{stroke:var(--second)}.af{fill:var(--accent)}.bf{fill:var(--second)}.ink{fill:var(--ink)}.paper{stroke:var(--line)}.line{stroke:var(--line)}.wash{fill:var(--wash)}.white{fill:#fff}.neutral{fill:var(--paper)}
-</style>
-<path d="M30 50 H226 V191 H30 Z" class="a" stroke-width="6" fill="var(--paper)" stroke-linecap="round" stroke-linejoin="round" /><path d="M30 79 H226 M144 80 V190" class="line" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" /><circle cx="46" cy="64" r="4" class="af" /><circle cx="60" cy="64" r="4" class="bf" /><circle cx="74" cy="64" r="4" class="af" /><path d="M93 93 L62 140 H91 L79 176 L126 123 H99 L113 93 Z" class="a" stroke-width="1" fill="var(--accent)" stroke-linecap="round" stroke-linejoin="round" /><path d="M165 108 H204 M165 128 H191 M165 148 H207 M165 168 H185" class="b" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" /><path d="M107 191 V217 M149 191 V217 M85 218 H171" class="a" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img"><title>Vitron: a cat leaning over a desktop window</title>
+<g transform="translate(128 128) scale(1.1) translate(-120 -129)">
+<path d="M184 140C182 108 208 104 205 72 202 50 181 53 182 69" fill="none" stroke="#ef6a4c" stroke-width="19" stroke-linecap="round"/>
+<g transform="translate(-6 0)"><path d="M44 82 40 24 82 46H122L164 24 160 82C168 140 140 150 102 150 64 150 36 140 44 82Z" fill="#ef6a4c" stroke="#ef6a4c" stroke-width="6" stroke-linejoin="round"/>
+<path d="M50 38 53 62 70 50ZM154 38 151 62 134 50Z" fill="#ffc0ae"/>
+</g>
+<rect x="18" y="124" width="204" height="112" rx="18" fill="#24526a"/><path d="M18 156V142A18 18 0 0 1 36 124H204A18 18 0 0 1 222 142V156Z" fill="#4f9bb0"/><g fill="#d3f1f6"><circle cx="170" cy="140" r="6"/><circle cx="187" cy="140" r="6"/><circle cx="204" cy="140" r="6"/></g>
+<path d="M42 178H112M42 198H92M42 218H102" stroke="#4f9bb0" stroke-width="8" stroke-linecap="round"/>
+<g transform="translate(-6 0)"><path d="M56 126V144M142 126V144" stroke="#ef6a4c" stroke-width="28" stroke-linecap="round"/>
+<circle cx="80" cy="84" r="13" fill="#fff"/><circle cx="124" cy="84" r="13" fill="#fff"/><circle cx="83" cy="85" r="7" fill="#17384a"/><circle cx="121" cy="85" r="7" fill="#17384a"/><path d="M97 100H107L102 106Z" fill="#17384a" stroke="#17384a" stroke-width="3" stroke-linejoin="round"/><path d="M90 110Q96 117 102 109 108 117 114 110" fill="none" stroke="#17384a" stroke-width="4" stroke-linecap="round"/>
+</g></g>
 </svg>
