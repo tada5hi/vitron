@@ -78,9 +78,20 @@ function terminateOnExit(child: ChildProcess) : () => void {
         }
     };
 
+    const remove = () => {
+        process.off('exit', onExit);
+    };
+
     process.once('exit', onExit);
 
-    return () => process.off('exit', onExit);
+    // The system may reuse the id of an ended process. On POSIX, workers left in the group still reserve it.
+    child.once('exit', () => {
+        if (!pid || process.platform === 'win32' || signalGroup(pid, 0) === 'gone') {
+            remove();
+        }
+    });
+
+    return remove;
 }
 
 // Renderer children lead their own process group on POSIX, so a shell launcher's workers are signalled with it.

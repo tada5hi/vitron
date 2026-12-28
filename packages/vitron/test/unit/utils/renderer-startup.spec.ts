@@ -260,6 +260,28 @@ it('ends an external renderer when the CLI exits without cleanup', async () => {
     expect(process.listeners('exit')).toEqual(before);
 });
 
+it('drops the exit handler once a running external renderer has ended', async () => {
+    const port = await getRandomPort(HOST);
+    const before = process.listenerCount('exit');
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
+    const child = spawnExternalRenderer(port, 'short-lived');
+
+    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(child);
+
+    try {
+        await renderer.start();
+        expect(process.listenerCount('exit')).toBe(before + 1);
+
+        child.kill('SIGKILL');
+        await once(child, 'close');
+
+        // The system may give the process id to another program from here on.
+        expect(process.listenerCount('exit')).toBe(before);
+    } finally {
+        await renderer.stop();
+    }
+});
+
 it('drops the exit handler when an external renderer fails to start', async () => {
     const before = process.listenerCount('exit');
     const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port: await getRandomPort(HOST) }));
