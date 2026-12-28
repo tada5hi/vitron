@@ -10,6 +10,12 @@ import type { UserConfig } from 'vite';
 import type { EnvironmentName } from '../constants';
 import type { PackageInfo } from '../utils';
 
+/**
+ * Return an object to extend the generated Vite configuration (returned values win, arrays are concatenated),
+ * or assign properties on the input to replace them.
+ */
+export type ConfigHook = (config: UserConfig) => UserConfig | void;
+
 export type Options = {
     env: `${EnvironmentName}`,
     port: number,
@@ -20,16 +26,16 @@ export type Options = {
     buildDirectory: string,
 
     preloadDirectory: string,
-    preloadConfig?: (config: UserConfig) => UserConfig,
+    preloadConfig?: ConfigHook,
 
     mainDirectory: string,
-    mainConfig?: (config: UserConfig) => UserConfig,
+    mainConfig?: ConfigHook,
 
     rendererDirectory: string,
     rendererBuildDirectory: string
     rendererBuildCommand?: (options: Options) => string,
     rendererDevCommand?: (options: Options) => string,
-    rendererConfig: (config: UserConfig) => UserConfig
+    rendererConfig?: ConfigHook
 };
 
 export type OptionsInput = Partial<Omit<Options, 'framework'>> & {

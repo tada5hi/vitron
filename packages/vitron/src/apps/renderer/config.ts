@@ -9,7 +9,7 @@ import path from 'node:path';
 import { read } from 'locter';
 import type { InlineConfig } from 'vite';
 import type { Config } from '../../config';
-import type { EnvironmentName } from '../../constants';
+import { EnvironmentName } from '../../constants';
 import { getElectronDependencies, getElectronRendererDependencies } from '../../utils';
 import { AppName } from '../constants';
 import { getAppDestinationDirectoryPath, getAppDirectoryPath } from '../utils';
@@ -41,6 +41,11 @@ export async function buildRendererConfig(
             },
         },
     };
+
+    if (inlineConfig.mode === EnvironmentName.DEVELOPMENT) {
+        // Vite enables this by itself only when it detects a coding agent.
+        inlineConfig.server = { forwardConsole: true };
+    }
 
     return applyConfigHook(inlineConfig, config.get('rendererConfig'));
 }

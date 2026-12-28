@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import pc from 'picocolors';
 import type { InlineConfig, Logger } from 'vite';
 import type { Config } from '../config';
 import { buildWithWatchHook, createElectron } from '../core';
@@ -83,6 +84,7 @@ export async function runDevelopmentSession(
 
         cleanups.push(renderer.stop);
         await renderer.start(session);
+        logger.info(`${pc.cyan('vitron')} Renderer ready at ${pc.cyan(`http://localhost:${config.get('port')}`)}`);
 
         cleanups.push(() => reactions);
         session.throwIfAborted();

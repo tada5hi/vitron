@@ -109,3 +109,81 @@ it('merges every discovered configuration file', async () => {
         await rm(root, { recursive: true, force: true });
     }
 });
+
+it.each([
+    ['named-only ESM', 'mjs', 'export const port = 9123;'],
+    ['named-only TypeScript', 'ts', 'export const port: number = 9123;'],
+    ['transpiled CommonJS', 'cjs', 'exports.__esModule = true; exports.default = { port: 9123 };'],
+    ['transpiled CommonJS without a default', 'cjs', 'exports.__esModule = true; exports.port = 9123;'],
+])('loads a %s configuration', async (_label, extension, body) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-shape-'));
+
+    try {
+        await writeFile(path.join(root, `vitron.config.${extension}`), body);
+
+        expect((await loadOptions(root)).port).toBe(9123);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+const unsafe = '{"port":9123,"__proto__":{"polluted":true},"constructor":{"polluted":true},"prototype":{"polluted":true}}';
+
+function expectSafe(value: object) {
+    expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+    expect(Object.keys(value)).not.toEqual(expect.arrayContaining(['constructor']));
+    expect(Object.keys(value)).not.toEqual(expect.arrayContaining(['prototype']));
+    expect((value as any).polluted).toBeUndefined();
+    expect(({} as any).polluted).toBeUndefined();
+}
+
+it('drops unsafe keys from loaded configuration files', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-unsafe-'));
+
+    try {
+        await writeFile(path.join(root, 'vitron.config.json'), unsafe);
+
+        const options = await loadOptions(root);
+
+        expectSafe(options);
+        expect(options.port).toBe(9123);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+it('drops unsafe keys when building the configuration', () => {
+    const options = buildConfig(JSON.parse(unsafe)).get();
+
+    expectSafe(options);
+    expect(options.port).toBe(9123);
+});
+
+it.each([1, 9000, 65535])('accepts port %s', (port) => {
+    expect(buildConfig({ port }).get('port')).toBe(port);
+});
+
+it.each([0, -1, 9000.5, 65536, NaN, '9000'])('rejects port %s instead of falling back to the default', (port) => {
+    expect(() => buildConfig({ port: port as number })).toThrow(`Invalid port ${port}`);
+});
+
+it.each([
+    [EnvironmentName.DEVELOPMENT, undefined, true],
+    [EnvironmentName.DEVELOPMENT, false, false],
+    [EnvironmentName.PRODUCTION, undefined, undefined],
+])('forwards renderer console output in %s with override %s', async (env, override, expected) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-console-'));
+
+    try {
+        await writeFile(path.join(root, 'package.json'), '{}');
+
+        const config = buildConfig({
+            rootPath: root,
+            ...(override === undefined ? {} : { rendererConfig: () => ({ server: { forwardConsole: override } }) }),
+        });
+
+        expect((await buildRendererConfig(config, env)).server?.forwardConsole).toBe(expected);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});

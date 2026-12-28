@@ -13,6 +13,7 @@ import { createServer } from 'vite';
 import type { UserConfig, ViteDevServer } from 'vite';
 import type { Config } from '../../config';
 import { EnvironmentName } from '../../constants';
+import { logWarning } from '../../utils';
 import { spawnRendererProcess } from './ps';
 import { buildRendererConfig } from './config';
 
@@ -80,8 +81,7 @@ async function terminateGroup(pid: number) : Promise<void> {
         unconfirmed = killed || state === 'zombie' ? unconfirmed + 1 : 0;
 
         if (unconfirmed >= 20) {
-            // eslint-disable-next-line no-console
-            console.warn(`Could not confirm that renderer process group ${pid} ended.`);
+            logWarning(`Could not confirm that renderer process group ${pid} ended.`);
 
             return;
         }

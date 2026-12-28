@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import type { Arguments, Argv, CommandModule } from 'yargs';
 import { createConfig } from '../config';
 import { ASSETS_PATH } from '../constants';
-import { ensureDirectoryExists } from '../utils';
+import { ensureDirectoryExists, logStep, logSuccess } from '../utils';
 
 import type { IInitArguments } from './types';
 
@@ -82,6 +82,7 @@ export class InitCommand implements CommandModule {
 
                 try {
                     await fs.promises.access(destinationFilePath, fs.constants.F_OK | fs.constants.R_OK);
+                    logStep(`Kept ${templateFile}`);
                 } catch {
                     const content = await fs.promises.readFile(
                         path.join(sourceFilePath),
@@ -93,6 +94,7 @@ export class InitCommand implements CommandModule {
                         content,
                         { encoding: 'utf-8' },
                     );
+                    logSuccess(`Created ${templateFile}`);
                 }
             }
         } catch (e) {

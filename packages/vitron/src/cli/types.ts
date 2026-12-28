@@ -8,7 +8,7 @@ export interface IBuildArguments extends Arguments {
 
 export interface IDevArguments extends Arguments {
     root: string;
-    port: string | null;
+    port: string | number | null;
 }
 
 export interface IInitArguments extends Arguments {

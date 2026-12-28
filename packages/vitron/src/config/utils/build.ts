@@ -25,9 +25,14 @@ import {
 import type { PackageInfo } from '../../utils';
 import type { Config, Options, OptionsInput } from '../types';
 import { extractConfigFromEnv } from './env';
+import { parsePort } from './port';
 
 export function buildConfig(input: OptionsInput) : Config {
     const raw = merge(extractConfigFromEnv(), input);
+
+    if (typeof raw.port !== 'undefined') {
+        parsePort(raw.port);
+    }
 
     const instance = new Continu<Options, OptionsInput>({
         defaults: {

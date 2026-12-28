@@ -6,12 +6,12 @@
  */
 
 import process from 'node:process';
-import { inspect } from 'node:util';
 import { createLogger } from 'vite';
 import type { Arguments, Argv, CommandModule } from 'yargs';
 import { runDevelopmentSession } from '../apps/dev';
-import { createConfig } from '../config';
+import { createConfig, parsePort } from '../config';
 import { EnvironmentName } from '../constants';
+import { formatError } from '../utils';
 
 import type { IDevArguments } from './types';
 
@@ -49,7 +49,7 @@ export class DevCommand implements CommandModule {
             const config = await createConfig(baseDirectoryPath);
 
             // Port
-            const port = args.port ? parseInt(args.port, 10) : config.get('port');
+            const port = args.port === null ? config.get('port') : parsePort(Number(args.port));
 
             config.set('port', port);
 
@@ -75,7 +75,7 @@ export class DevCommand implements CommandModule {
         } catch (e) {
             // process.exit() drops whatever a full pipe has not taken yet.
             await new Promise((resolve) => {
-                process.stderr.write(`${inspect(e)}\n`, resolve);
+                process.stderr.write(`${formatError(e)}\n`, resolve);
             });
 
             // Rethrowing would make yargs print the error again together with the usage text.

@@ -12,3 +12,4 @@ export * from './file-system';
 export * from './node-builtin';
 export * from './package';
 export * from './framework';
+export * from './log';
