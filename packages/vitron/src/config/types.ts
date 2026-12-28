@@ -16,6 +16,7 @@ import type { PackageInfo } from '../utils';
 export type ConfigHook = (config: UserConfig) => UserConfig | void;
 
 export type Options = {
+    /** Set by the command: `development` for `vitron dev`, otherwise `production`. */
     env: `${EnvironmentName}`,
     port: number,
     rootPath: string,
@@ -37,7 +38,7 @@ export type Options = {
     rendererConfig?: ConfigHook
 };
 
-export type OptionsInput = Partial<Omit<Options, 'framework'>> & {
+export type OptionsInput = Partial<Omit<Options, 'env' | 'framework'>> & {
     framework?: PackageInfo | string
 };
 

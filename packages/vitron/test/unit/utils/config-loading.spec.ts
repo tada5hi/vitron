@@ -176,7 +176,6 @@ it.each([0, -1, 9000.5, 65536, NaN, '9000'])('rejects port %s instead of falling
 
 it('reports every invalid option at once', () => {
     const input = {
-        env: 'staging',
         port: '9000',
         mainDirectory: 5,
         mainConfig: {},
@@ -184,20 +183,14 @@ it('reports every invalid option at once', () => {
     };
     let message = '';
 
-    // Vitest sets NODE_ENV, which wins over the option.
-    vi.stubEnv('NODE_ENV', undefined);
-
     try {
         buildConfig(input as any);
     } catch (error) {
         ({ message } = error as Error);
-    } finally {
-        vi.unstubAllEnvs();
     }
 
     expect(message.split('\n')).toEqual([
         'The configuration is invalid.',
-        "- env: Expected one of production, development, test, received 'staging'.",
         "- port: Invalid port '9000'. Use an integer between 1 and 65535.",
         "- framework: Expected nuxt or next with a version, received 'react@19.0.0'.",
         '- mainDirectory: Expected a string, received 5.',
@@ -213,14 +206,11 @@ it('resolves a relative root path', () => {
     expect(buildConfig({ rootPath: 'app' }).rootPath).toBe(path.resolve('app'));
 });
 
-it.each([
-    ['production', 'production'],
-    ['staging', undefined],
-])('reads NODE_ENV=%s as %s', (value, expected) => {
-    vi.stubEnv('NODE_ENV', value);
+it('defaults to production whatever NODE_ENV or the configuration says', () => {
+    vi.stubEnv('NODE_ENV', 'test');
 
     try {
-        expect(buildConfig({}).env).toBe(expected);
+        expect(buildConfig({ env: 'staging' } as any).env).toBe('production');
     } finally {
         vi.unstubAllEnvs();
     }

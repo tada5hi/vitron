@@ -6,7 +6,6 @@
  */
 
 export * from './electron-dependencies';
-export * from './env';
 export * from './entry-file';
 export * from './file-system';
 export * from './node-builtin';
