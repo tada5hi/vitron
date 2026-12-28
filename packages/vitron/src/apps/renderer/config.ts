@@ -43,6 +43,8 @@ export async function buildRendererConfig(
     };
 
     if (inlineConfig.mode === EnvironmentName.DEVELOPMENT) {
+        // Electron loads the configured port, so moving to another one would show it a foreign page.
+        inlineConfig.server = { strictPort: true };
         // Vite enables this by itself only when it detects a coding agent. An inline value would override the renderer's own Vite config.
         inlineConfig.plugins = [{
             name: 'vitron:forward-console',

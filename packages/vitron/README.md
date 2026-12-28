@@ -179,7 +179,7 @@ module.exports = {
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `port` | First free port from `3000` | Renderer development port, an integer from 1 to 65535. The scaffold sets `9000` |
+| `port` | `PORT` environment variable, else the first free port from `3000` | Renderer development port, an integer from 1 to 65535. The scaffold sets `9000`. `vitron dev` with the built-in renderer fails if the port is in use |
 | `rootPath` | Current directory | Base path for application files |
 | `buildDirectory` | `.vitron` | Generated application files |
 | `mainDirectory` | `src/main` | Main entry directory |

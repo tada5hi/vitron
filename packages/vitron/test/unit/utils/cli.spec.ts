@@ -30,8 +30,8 @@ it('starts the built command line entry point', () => {
 it.each([
     [['--port'], 'Not enough arguments following: port'],
     [['--port='], 'Invalid port'],
-    [['--port', 'abc'], 'Invalid port'],
-    [['--port', '4000abc'], 'Invalid port'],
+    [['--port', 'abc'], "Invalid port 'abc'"],
+    [['-p', '4001', '-p', '4002'], "Invalid port [ '4001', '4002' ]"],
 ])('rejects dev %s', async (args, message) => {
     const root = await mkdtemp(path.join(tmpdir(), 'vitron-port-'));
 

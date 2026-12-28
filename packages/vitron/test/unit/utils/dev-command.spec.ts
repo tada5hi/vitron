@@ -52,12 +52,12 @@ it('uses --port', async () => {
     vi.mocked(createConfig).mockResolvedValueOnce({ get: vi.fn(), set } as any);
     runDevelopmentSession.mockResolvedValueOnce(undefined);
 
-    await new DevCommand().handler({ root: '/project', port: 4000 } as any);
+    await new DevCommand().handler({ root: '/project', port: '4000' } as any);
 
     expect(set).toHaveBeenCalledWith('port', 4000);
 });
 
-it.each([Number.parseInt('abc', 10), 4000.5, 0, 65536])('rejects --port %s without starting a session', async (port) => {
+it.each(['abc', '4000.5', '0x1F90', '0', '65536'])('rejects --port %s without starting a session', async (port) => {
     await expect(new DevCommand().handler({ root: '/project', port } as any)).rejects.toThrow('Invalid port');
     expect(runDevelopmentSession).not.toHaveBeenCalled();
 });

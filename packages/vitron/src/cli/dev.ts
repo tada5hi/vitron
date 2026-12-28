@@ -30,8 +30,7 @@ export class DevCommand implements CommandModule {
             })
             .option('port', {
                 alias: 'p',
-                type: 'number',
-                // A bare --port would otherwise be read as port 1.
+                type: 'string',
                 requiresArg: true,
                 default: null,
                 describe: 'Port of the application server in dev mode.',
@@ -50,9 +49,10 @@ export class DevCommand implements CommandModule {
         const config = await createConfig(baseDirectoryPath);
 
         // Port
-        const port = args.port === null ? config.get('port') : parsePort(args.port);
-
-        config.set('port', port);
+        if (args.port !== null) {
+            // Anything but digits is passed on as typed, so the error names it.
+            config.set('port', parsePort(/^\d+$/.test(args.port) ? Number(args.port) : args.port));
+        }
 
         config.set('env', EnvironmentName.DEVELOPMENT);
 

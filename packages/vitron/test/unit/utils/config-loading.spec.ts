@@ -5,10 +5,14 @@ import {
     rm,
     writeFile,
 } from 'node:fs/promises';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { inspect } from 'node:util';
 import { createRequire } from 'node:module';
-import { resolveConfig } from 'vite';
+import { createServer as createViteServer, resolveConfig } from 'vite';
 import { expect, it } from 'vitest';
 import { buildConfig, loadOptions } from '../../../src/config';
 import { buildMainConfig } from '../../../src/apps/main/config';
@@ -165,7 +169,7 @@ it.each([1, 9000, 65535])('accepts port %s', (port) => {
 });
 
 it.each([0, -1, 9000.5, 65536, NaN, '9000'])('rejects port %s instead of falling back to the default', (port) => {
-    expect(() => buildConfig({ port: port as number })).toThrow(`Invalid port ${port}`);
+    expect(() => buildConfig({ port: port as number })).toThrow(`Invalid port ${inspect(port)}.`);
 });
 
 it.each(['export default undefined;', 'export default null;'])('keeps other files when one contains %s', async (body) => {
@@ -198,6 +202,28 @@ it.each([
 
         expect((await resolveConfig(config, 'serve')).server.forwardConsole.enabled).toBe(enabled);
     } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+it('fails on an occupied development port instead of moving to another one', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-port-'));
+    const occupant = createServer().listen(0, 'localhost');
+
+    try {
+        await once(occupant, 'listening');
+        await writeFile(path.join(root, 'package.json'), '{}');
+
+        const { port } = occupant.address() as AddressInfo;
+        const server = await createViteServer(await buildRendererConfig(buildConfig({ rootPath: root }), EnvironmentName.DEVELOPMENT));
+
+        try {
+            await expect(server.listen(port)).rejects.toThrow(`Port ${port} is already in use`);
+        } finally {
+            await server.close();
+        }
+    } finally {
+        occupant.close();
         await rm(root, { recursive: true, force: true });
     }
 });
