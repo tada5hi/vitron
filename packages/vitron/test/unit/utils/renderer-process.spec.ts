@@ -12,7 +12,7 @@ import { Framework } from '../../../src/utils';
 
 const { spawn, shellSpawn } = vi.hoisted(() => ({ spawn: vi.fn(), shellSpawn: vi.fn() }));
 
-vi.mock('cross-spawn', () => ({ default: spawn }));
+vi.mock('cross-spawn', () => ({ spawn }));
 vi.mock('node:child_process', () => ({ spawn: shellSpawn }));
 
 const rootPath = '/project';

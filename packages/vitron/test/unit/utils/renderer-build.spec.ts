@@ -23,7 +23,7 @@ const {
     move: vi.fn(),
 }));
 
-vi.mock('cross-spawn', () => ({ default: { sync } }));
+vi.mock('cross-spawn', () => ({ spawnSync: sync }));
 vi.mock('node:child_process', () => ({ spawnSync: shellSync }));
 vi.mock('vite', () => ({ build: vi.fn() }));
 vi.mock('../../../src/apps/renderer/move', () => ({ moveAppRendererDirectory: move }));

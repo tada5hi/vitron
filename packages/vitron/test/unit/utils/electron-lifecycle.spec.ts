@@ -2,7 +2,7 @@ import { spawn as spawnNode } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import { getRandomPort } from 'get-port-please';
 import { createLogger } from 'vite';
 import {
@@ -15,7 +15,7 @@ import {
 import { createElectron } from '../../../src/core/electron/create';
 import { buildConfig } from '../../../src/config/utils/build';
 
-vi.mock('cross-spawn', () => ({ default: vi.fn() }));
+vi.mock('cross-spawn', () => ({ spawn: vi.fn() }));
 
 const isWindows = process.platform === 'win32';
 // Windows stops Electron with taskkill, which ends it with 1; POSIX lets it exit gracefully.

@@ -7,9 +7,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync as spawnShellSync } from 'node:child_process';
 import type { SpawnOptions, SpawnSyncReturns } from 'node:child_process';
-import spawn from 'cross-spawn';
+import { spawnSync } from 'cross-spawn';
 import semver from 'semver';
 import { build } from 'vite';
 import type { Config } from '../../config';
@@ -44,7 +44,7 @@ export async function buildRendererApp(config: Config): Promise<void> {
         const commandLine = command(config.get());
 
         // cross-spawn reads a shell run without a resolved file as a missing command and turns exit status 1 into ENOENT on Windows.
-        assertRendererBuildResult(spawnSync(commandLine, {
+        assertRendererBuildResult(spawnShellSync(commandLine, {
             shell: true,
             cwd: config.get('rootPath'),
             stdio: 'inherit',
@@ -62,11 +62,11 @@ export async function buildRendererApp(config: Config): Promise<void> {
         switch (framework.name) {
             case Framework.NUXT: {
                 if (semver.gte(framework.version, '3.0.0')) {
-                    assertRendererBuildResult(spawn.sync('nuxi', ['build', config.get('rendererDirectory')], execOptions), 'nuxi build');
-                    assertRendererBuildResult(spawn.sync('nuxi', ['generate', config.get('rendererDirectory')], execOptions), 'nuxi generate');
+                    assertRendererBuildResult(spawnSync('nuxi', ['build', config.get('rendererDirectory')], execOptions), 'nuxi build');
+                    assertRendererBuildResult(spawnSync('nuxi', ['generate', config.get('rendererDirectory')], execOptions), 'nuxi generate');
                 } else {
-                    assertRendererBuildResult(spawn.sync('nuxt', ['build', config.get('rendererDirectory')], execOptions), 'nuxt build');
-                    assertRendererBuildResult(spawn.sync('nuxt', ['generate', config.get('rendererDirectory')], execOptions), 'nuxt generate');
+                    assertRendererBuildResult(spawnSync('nuxt', ['build', config.get('rendererDirectory')], execOptions), 'nuxt build');
+                    assertRendererBuildResult(spawnSync('nuxt', ['generate', config.get('rendererDirectory')], execOptions), 'nuxt generate');
                 }
 
                 break;
@@ -92,7 +92,7 @@ export async function buildRendererApp(config: Config): Promise<void> {
                 // Output that could not be cleared must at least be rewritten, or a leftover index.html would get packaged.
                 const previous = fs.statSync(indexPath, { throwIfNoEntry: false })?.mtimeMs;
 
-                assertRendererBuildResult(spawn.sync('next', ['build', config.get('rendererDirectory')], execOptions), 'next build');
+                assertRendererBuildResult(spawnSync('next', ['build', config.get('rendererDirectory')], execOptions), 'next build');
 
                 const current = fs.statSync(indexPath, { throwIfNoEntry: false })?.mtimeMs;
 

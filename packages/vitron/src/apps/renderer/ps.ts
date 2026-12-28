@@ -8,7 +8,7 @@
 import { spawn as spawnShell } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import process from 'node:process';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import semver from 'semver';
 import type { Config } from '../../config';
 import { Framework, isPackageInfo } from '../../utils';

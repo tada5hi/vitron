@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import { getRandomPort } from 'get-port-please';
 import { createLogger } from 'vite';
 import type { InlineConfig, ViteDevServer } from 'vite';
@@ -27,7 +27,7 @@ import * as rendererProcesses from '../../../src/apps/renderer/ps';
 import { buildConfig } from '../../../src/config/utils/build';
 import { buildWithWatchHook } from '../../../src/core/vite/build';
 
-vi.mock('cross-spawn', () => ({ default: vi.fn() }));
+vi.mock('cross-spawn', () => ({ spawn: vi.fn() }));
 vi.mock('../../../src/core/vite/build', async (importOriginal: () => Promise<{ buildWithWatchHook: typeof buildWithWatchHook }>) => {
     const actual = await importOriginal();
 

@@ -62,4 +62,8 @@ describe('src/utils/package', () => {
             expect(true).toBeTruthy();
         }
     });
+
+    it('should reject a scoped package, which has no name before the first @', () => {
+        expect(() => parsePackageNameWithVersion('@nuxt/kit@4.0.0')).toThrow('The package name is missing');
+    });
 });

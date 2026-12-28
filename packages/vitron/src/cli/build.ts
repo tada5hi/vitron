@@ -7,7 +7,7 @@
 
 import type { SpawnSyncOptions } from 'node:child_process';
 import type { Arguments, Argv, CommandModule } from 'yargs';
-import spawn from 'cross-spawn';
+import { spawnSync } from 'cross-spawn';
 import { buildMainApp } from '../apps/main';
 import { buildPreloadApp } from '../apps/preload';
 import { clearBuildDirectory, createBuildDirectory } from '../apps/utils';
@@ -95,7 +95,7 @@ export class BuildCommand implements CommandModule {
 
         logStep('Packaging application');
 
-        const result = spawn.sync('electron-builder', builderArgs, spawnOptions);
+        const result = spawnSync('electron-builder', builderArgs, spawnOptions);
 
         if (result.error) {
             throw result.error;
