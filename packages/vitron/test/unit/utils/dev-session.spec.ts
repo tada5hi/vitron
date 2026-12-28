@@ -413,9 +413,15 @@ it('restarts Electron on main rebuilds and reloads the renderer on preload rebui
     }, { timeout: 5000 });
     expect(events.indexOf('electron:stop')).toBeLessThan(events.lastIndexOf('electron:start'));
 
+    const initialBuilds = count('preload:built');
+
+    // Windows can report one write as two changes, so each rebuild is matched with its own reload.
     await app.edit('preload', 'reload');
-    await vi.waitFor(() => expect(count('renderer:reload')).toBe(1), { timeout: 5000 });
-    expect(await app.built('preload')).toContain('reload');
+    await vi.waitFor(async () => {
+        expect(await app.built('preload')).toContain('reload');
+        expect(count('renderer:reload')).toBeGreaterThan(0);
+        expect(count('renderer:reload')).toBe(count('preload:built') - initialBuilds);
+    }, { timeout: 5000 });
 
     app.controller.abort();
     await result;
