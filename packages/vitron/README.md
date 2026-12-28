@@ -22,9 +22,9 @@ Keep the three Electron application processes in one development workflow while 
 | Renderer URLs | Branch between development and packaged loading yourself | `serve()` handles the two loading paths |
 | Desktop output | Coordinate builds and electron-builder | `vitron build` builds all three parts, then invokes the packager |
 
-<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files from localhost:3000, or another loopback port if 3000 is in use. Both paths load the BrowserWindow, and the packaged server closes with its window."></p>
+<p align="center"><img src="assets/renderer-flow.svg" width="960" alt="The Electron main process calls serve. In development it loads localhost at the supplied port; packaged apps serve renderer files from the private address vitron.localhost, without a server or port. Both paths load the BrowserWindow."></p>
 
-Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses a loopback-only HTTP server on `localhost:3000`, serves the renderer directory, and closes the server with its window. If port 3000 is in use, that window gets [another origin](#notes).
+Development uses the configured port, which the scaffold sets to `9000`. Packaged loading uses no server or port: Electron passes every request for `http://vitron.localhost` to Vitron, which answers with the file from the renderer directory. The address exists only inside your app, so any number of apps can use it at once, and it stays the same on every launch, so cookies, `localStorage` and IndexedDB persist. Chromium treats it as a secure context.
 
 ## Features
 
@@ -107,7 +107,7 @@ export async function loadRenderer(window: BrowserWindow) {
 }
 ```
 
-Vitron builds the main process as CommonJS. The directory above is relative to the compiled main entry. `directory` chooses the packaged files; `port` is used only in development. `serve()` rejects when server startup or window loading fails.
+Vitron builds the main process as CommonJS. The directory above is relative to the compiled main entry. `directory` chooses the packaged files; `port` is used only in development. `serve()` rejects when the window fails to load.
 
 ### Preload
 
@@ -240,7 +240,8 @@ The files land next to each build output, such as `.vitron/renderer/third-party-
 ## Notes
 
 - **Static desktop renderer.** Packaged loading serves files; it does not start a framework SSR server.
-- **Browser storage needs a free port 3000.** `localStorage` and IndexedDB belong to the page's origin, which includes the port. A packaged app loads `http://localhost:3000` to keep them between launches. If the port is in use, for example by another Vitron app or a second window, that window loads `http://127.0.0.1` on a random port and starts with empty storage. Cookies ignore the port, so windows on `127.0.0.1` can see each other's. Keep data you cannot lose in the main process.
+- **Packaged pages have the origin `http://vitron.localhost`.** Allow it in the CORS settings of a backend your page calls. A `directory` other than `.vitron/renderer` gets an origin named after its path in the app, for example `http://windows-settings.vitron.localhost`, with storage of its own.
+- **Prefer `https` backends in packaged apps.** Electron hands Vitron every plain `http` request of the window's session, and Vitron passes those for other servers on. They arrive without an `Origin` header, and Chromium does not apply CORS to them. `https` and WebSocket connections are not affected. An app cannot add its own `http` protocol handler to that session.
 - **Renderer dependencies are bundled.** The built-in Vite renderer bundles the project dependencies it imports; only Electron's own modules stay external. Main and preload builds keep `dependencies` and `peerDependencies` external.
 - **External renderers have 60 seconds to answer.** `vitron dev` waits until a Nuxt, Next.js or custom renderer answers at `/`. Any status except 502, 503 and 504 counts as ready.
 - **The first main or preload build must succeed.** An error in it ends `vitron dev`; later errors keep it watching.

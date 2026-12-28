@@ -35,12 +35,18 @@ test('runs an unpacked production app without a development server', async ({ ex
     const { electron, page } = await example.startBuilt();
 
     expect(await electron.evaluate(({ app }) => app.isPackaged)).toBe(true);
-    await expect(page).toHaveURL(/^http:\/\/(localhost:3000|127\.0\.0\.1:\d+)\//);
+    await expect(page).toHaveURL(/^http:\/\/vitron\.localhost\//);
     await expect(page.locator('#app')).toHaveText('Vitron is running. IPC response: pong');
 
-    const response = await page.request.get(new URL('/missing-renderer-file', page.url()).href);
+    expect(await page.evaluate(async () => (await fetch('/missing-renderer-file')).status)).toBe(404);
 
-    expect(response.status()).toBe(404);
+    // Only real Chromium decides whether an origin is trusted and may store cookies.
+    expect(await page.evaluate(() => {
+        localStorage.setItem('key', 'value');
+        document.cookie = 'token=secret; Secure';
+
+        return [localStorage.getItem('key'), document.cookie, typeof crypto.subtle];
+    })).toEqual(['value', 'token=secret', 'object']);
 
     // Exercise forced teardown when an application prevents graceful quit.
     await electron.evaluate(({ app }) => {

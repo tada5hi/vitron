@@ -1,4 +1,3 @@
-import { get } from 'node:http';
 import type { BrowserWindow } from 'electron';
 import { defineCoreHandler } from 'routup';
 import {
@@ -19,38 +18,19 @@ afterEach(() => {
 });
 
 it('answers 408 when an asset lookup never resolves', async () => {
-    let close: (() => Promise<void>) | undefined;
-    let url = '';
+    const handle = vi.fn();
 
     await serve({
-        loadURL: async (value: string) => {
-            url = value;
-        },
-        on: (_event: string, listener: () => Promise<void>) => {
-            close = listener;
-        },
+        loadURL: async () => {},
+        webContents: { session: { protocol: { handle } } },
     } as unknown as BrowserWindow, {});
 
-    try {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-        const status = new Promise<number | undefined>((resolve, reject) => {
-            get(url, (response) => {
-                response.resume();
-                resolve(response.statusCode);
-            }).once('error', reject);
-        });
+    const response: Promise<Response> = handle.mock.calls[0][1](new Request('http://vitron.localhost/'));
 
-        while (lookup.mock.calls.length === 0) {
-            await new Promise((resolve) => {
-                setImmediate(resolve);
-            });
-        }
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(30_000);
 
-        await vi.advanceTimersByTimeAsync(30_000);
-
-        expect(await status).toBe(408);
-    } finally {
-        await close?.();
-    }
+    expect((await response).status).toBe(408);
 });

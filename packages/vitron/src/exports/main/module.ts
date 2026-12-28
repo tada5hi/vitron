@@ -5,90 +5,63 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { createServer } from 'node:http';
-import type { RequestListener, Server } from 'node:http';
-import { connect } from 'node:net';
-import type { AddressInfo } from 'node:net';
-import { once } from 'node:events';
 import path from 'node:path';
 import { app } from 'electron';
 import { createHandler } from '@routup/assets';
 import { App } from 'routup';
-import { toNodeHandler } from 'routup/node';
-import type { BrowserWindow } from 'electron';
-import { PREFERRED_PORT } from './constants';
+import type { BrowserWindow, Session } from 'electron';
 import type { ServeOptions } from './types';
 
 // Bounds preparing a response, not streaming its body.
 const REQUEST_TIMEOUT = 30_000;
 
-async function listen(handler: RequestListener, port: number, host: string) : Promise<Server> {
-    const server = createServer(handler);
+const HOST = 'vitron.localhost';
 
-    server.listen(port, host);
-    await once(server, 'listening');
+type Renderer = {
+    directory: string,
+    router: App
+};
 
-    return server;
-}
+const sessions = new WeakMap<Session, Map<string, Renderer>>();
 
-async function isAnswering(port: number, host: string) : Promise<boolean> {
-    const socket = connect({ port, host });
+function getRenderers(session: Session) : Map<string, Renderer> {
+    let renderers = sessions.get(session);
 
-    try {
-        // Windows takes seconds to refuse a connection, while a loopback listener accepts one at once.
-        await once(socket, 'connect', { signal: AbortSignal.timeout(200) });
+    if (!renderers) {
+        const hosts = new Map<string, Renderer>();
 
-        return true;
-    } catch {
-        return false;
-    } finally {
-        socket.destroy();
+        // Electron hands over a whole scheme, so requests to other servers have to be passed on.
+        // `http` rather than a scheme of our own, because Chromium keeps cookies only for web origins.
+        session.protocol.handle('http', (request) => {
+            const renderer = hosts.get(new URL(request.url).host);
+
+            return renderer ?
+                renderer.router.fetch(request) :
+                session.fetch(request, { bypassCustomProtocolHandlers: true });
+        });
+
+        sessions.set(session, hosts);
+        renderers = hosts;
     }
-}
 
-async function closeServers(servers: Server[]) : Promise<void> {
-    await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-        server.closeAllConnections();
-    })));
+    return renderers;
 }
 
 /**
- * Browser storage belongs to an origin, so the preferred port comes first; a random one starts with empty storage.
+ * Browser storage belongs to the origin, so a directory must get the same host on every launch.
+ * Chromium trusts `.localhost` like https, and no request for it leaves the application.
  */
-async function listenOnLoopback(handler: RequestListener, servers: Server[]) : Promise<string> {
-    const answering = await Promise.all(['127.0.0.1', '::1'].map((host) => isAnswering(PREFERRED_PORT, host)));
-
-    try {
-        // A program listening on all interfaces does not stop the binds below on every platform, but would lose `localhost` to them.
-        if (answering.includes(true)) {
-            throw new Error(`Port ${PREFERRED_PORT} is in use.`);
-        }
-
-        // `localhost` can reach either address, so owning just one would let another program answer on the other.
-        servers.push(await listen(handler, PREFERRED_PORT, '127.0.0.1'));
-
-        try {
-            servers.push(await listen(handler, PREFERRED_PORT, '::1'));
-        } catch (error) {
-            const { code } = error as NodeJS.ErrnoException;
-
-            // Without IPv6 nothing else can answer there either.
-            if (code !== 'EADDRNOTAVAIL' && code !== 'EAFNOSUPPORT') {
-                throw error;
-            }
-        }
-
-        return `http://localhost:${PREFERRED_PORT}`;
-    } catch {
-        await closeServers(servers);
+function buildHost(directory: string, defaultDirectory: string) : string {
+    if (directory === defaultDirectory) {
+        return HOST;
     }
 
-    const server = await listen(handler, 0, '127.0.0.1');
+    const name = path.relative(app.getAppPath(), directory)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
 
-    servers.push(server);
-
-    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return name ? `${name}.${HOST}` : HOST;
 }
 
 export async function serve(
@@ -101,22 +74,22 @@ export async function serve(
         return;
     }
 
-    const router = new App({ options: { timeout: REQUEST_TIMEOUT } });
+    const defaultDirectory = path.resolve(app.getAppPath(), '.vitron', 'renderer');
+    const directory = path.resolve(options.directory || defaultDirectory);
+    const host = buildHost(directory, defaultDirectory);
+    const url = `http://${host}/`;
 
-    router.use('/', createHandler(options.directory || path.join(app.getAppPath(), '.vitron', 'renderer')));
+    const renderers = getRenderers(mainWindow.webContents.session);
+    const existing = renderers.get(host);
 
-    const servers: Server[] = [];
-    const stop = () => closeServers(servers);
+    if (!existing) {
+        const router = new App({ options: { timeout: REQUEST_TIMEOUT } });
 
-    mainWindow.on('closed', stop);
-
-    const url = await listenOnLoopback(toNodeHandler(router), servers);
-
-    try {
-        await mainWindow.loadURL(url);
-    } catch (error) {
-        await stop();
-
-        throw error;
+        router.use('/', createHandler(directory));
+        renderers.set(host, { directory, router });
+    } else if (existing.directory !== directory) {
+        throw new Error(`The renderer directories ${existing.directory} and ${directory} would share the origin ${url}. Rename one of them.`);
     }
+
+    await mainWindow.loadURL(url);
 }
