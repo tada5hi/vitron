@@ -7,7 +7,6 @@
 
 import { execFile } from 'node:child_process';
 import process from 'node:process';
-import { setTimeout as delay } from 'node:timers/promises';
 
 type ExitedLauncher = {
     pid: number,
@@ -22,7 +21,6 @@ type ProcessInfo = {
 };
 
 const SNAPSHOT_COMMAND = `
-$ErrorActionPreference = 'Stop'
 Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate |
     Where-Object { $_.CreationDate } |
     ForEach-Object {
@@ -35,26 +33,28 @@ Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate
     ConvertTo-Json -Compress
 `;
 
-function listProcesses() : Promise<ProcessInfo[]> {
+function runPowerShell(command: string) : Promise<string> {
     return new Promise((resolve, reject) => {
-        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SNAPSHOT_COMMAND], {
+        execFile('powershell.exe', [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `$ErrorActionPreference = 'Stop'\n${command}`,
+        ], {
             timeout: 15_000,
             maxBuffer: 16 * 1024 * 1024,
             windowsHide: true,
-        }, (error, stdout) => {
-            if (error) {
-                reject(error);
-
-                return;
-            }
-
-            try {
-                resolve(JSON.parse(stdout));
-            } catch (parseError) {
-                reject(parseError);
-            }
-        });
+        }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
     });
+}
+
+async function listProcesses() : Promise<ProcessInfo[]> {
+    return JSON.parse(await runPowerShell(SNAPSHOT_COMMAND));
+}
+
+// A terminated process has an exit code before Windows closes its sockets, so `process.kill(pid, 0)` reports the end too early.
+async function waitForEnd(pids: number[]) : Promise<void> {
+    await runPowerShell(`Get-Process -Id ${pids.join(',')} -ErrorAction SilentlyContinue | Wait-Process -Timeout 5\nexit 0`);
 }
 
 // Windows reuses pids, so a parent pid alone does not prove ancestry: the creation time must fit the parent's lifetime.
@@ -75,29 +75,13 @@ function findDescendants(processes: ProcessInfo[], launcher: ExitedLauncher) : n
     return [...descendants].map(({ pid }) => pid);
 }
 
-function signalProcess(pid: number, signal: NodeJS.Signals | 0) : boolean {
+function killPid(pid: number) : void {
     try {
-        return process.kill(pid, signal);
+        process.kill(pid, 'SIGKILL');
     } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ESRCH') {
-            return false;
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+            throw error;
         }
-
-        throw error;
-    }
-}
-
-async function endProcess(pid: number) : Promise<void> {
-    signalProcess(pid, 'SIGKILL');
-
-    const deadline = Date.now() + 5000;
-
-    while (signalProcess(pid, 0)) {
-        if (Date.now() >= deadline) {
-            throw new Error(`The renderer process ${pid} did not end.`);
-        }
-
-        await delay(50);
     }
 }
 
@@ -110,8 +94,27 @@ export async function terminateOrphans(launcher: ExitedLauncher) : Promise<void>
         throw new Error(`Could not look for renderer processes left by launcher ${launcher.pid}.`, { cause });
     });
 
-    const results = await Promise.allSettled(findDescendants(processes, launcher).map(endProcess));
-    const errors = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
+    const descendants = findDescendants(processes, launcher);
+
+    if (descendants.length === 0) {
+        return;
+    }
+
+    const errors: Error[] = [];
+
+    for (const pid of descendants) {
+        try {
+            killPid(pid);
+        } catch (error) {
+            errors.push(error as Error);
+        }
+    }
+
+    try {
+        await waitForEnd(descendants);
+    } catch (error) {
+        errors.push(error as Error);
+    }
 
     if (errors.length > 0) {
         throw new AggregateError(errors, `Could not end every renderer process left by launcher ${launcher.pid}: ${errors.map((error) => error.message).join(' ')}`);

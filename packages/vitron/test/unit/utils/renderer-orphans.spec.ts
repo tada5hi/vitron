@@ -55,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(execFile).mockReset();
 });
 
 it('ends every descendant of the exited launcher', async () => {
@@ -116,12 +117,51 @@ it('ends the remaining descendants before it reports a failed kill', async () =>
     expect(alive.has(11)).toBe(false);
 });
 
+it('resolves only after Windows reports the killed descendants as ended', async () => {
+    snapshot([10, 100, 1500], [11, 10, 1600]);
+
+    const callbacks: ((error: Error | null, stdout: string) => void)[] = [];
+    const answerSnapshot = vi.mocked(execFile).getMockImplementation()!;
+
+    vi.mocked(execFile).mockImplementationOnce(answerSnapshot).mockImplementationOnce((...args: any[]) => {
+        callbacks.push(args.at(-1));
+
+        return {} as any;
+    });
+
+    let ended = false;
+    const termination = terminateOrphans(LAUNCHER).then(() => {
+        ended = true;
+    });
+
+    await vi.waitFor(() => expect(callbacks).toHaveLength(1));
+    expect(killed()).toEqual([10, 11]);
+    expect(vi.mocked(execFile).mock.calls[1][1]!.at(-1)).toContain('Get-Process -Id 10,11 ');
+    expect(ended).toBe(false);
+
+    callbacks[0](null, '');
+    await termination;
+});
+
+it('does not wait when nothing was left behind', async () => {
+    snapshot([10, 1, 1500]);
+
+    await terminateOrphans(LAUNCHER);
+
+    expect(execFile).toHaveBeenCalledOnce();
+});
+
 it('rejects when a killed descendant does not end', async () => {
     snapshot([10, 100, 1500]);
-    vi.mocked(process.kill).mockReturnValue(true);
 
-    await expect(terminateOrphans(LAUNCHER)).rejects.toThrow('10');
-}, 15_000);
+    const timeout = new Error('did not stop in the specified time-out');
+    const answerSnapshot = vi.mocked(execFile).getMockImplementation()!;
+
+    vi.mocked(execFile).mockImplementationOnce(answerSnapshot);
+    answer(timeout, '');
+
+    await expect(terminateOrphans(LAUNCHER)).rejects.toMatchObject({ errors: [timeout] });
+});
 
 it('rejects when the process snapshot fails', async () => {
     const cause = new Error('powershell.exe ENOENT');
