@@ -19,7 +19,11 @@ const cliPath = path.join(packageRoot, manifest.bin.vitron);
 
 // Windows can keep the working directory of an exited process locked for a moment.
 function removeRoot(root: string) {
-    return rm(root, { recursive: true, force: true, maxRetries: 10 });
+    return rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+    });
 }
 
 it('starts the built command line entry point', () => {

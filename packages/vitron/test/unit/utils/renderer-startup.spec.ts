@@ -51,7 +51,11 @@ afterEach(async () => {
         killGroup(pid);
     }
 
-    await Promise.all(projects.map((project) => fs.rm(project, { recursive: true, force: true, maxRetries: 10 })));
+    await Promise.all(projects.map((project) => fs.rm(project, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+    })));
     projects = [];
 });
 
