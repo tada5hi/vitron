@@ -7,7 +7,7 @@ import { buildConfig } from '../../../src/config';
 import { Framework, detectFrameworkSync } from '../../../src/utils';
 
 function createConfig(framework: unknown) {
-    return { get: (key: string) => (key === 'framework' ? framework : undefined) } as any;
+    return { framework } as any;
 }
 
 describe('assertSupportedNext', () => {
@@ -75,7 +75,7 @@ describe('detectFrameworkSync', () => {
         try {
             const config = buildConfig({ rootPath: root, rendererDevCommand: () => 'custom dev' });
 
-            expect(config.get('rendererDevCommand')).toBeTypeOf('function');
+            expect(config.rendererDevCommand).toBeTypeOf('function');
             expect(() => assertSupportedNext(config)).toThrow('Install next in this project.');
         } finally {
             fs.rmSync(root, { recursive: true, force: true });

@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Continu } from 'continu';
 import type { UserConfig } from 'vite';
 import type { EnvironmentName } from '../constants';
 import type { PackageInfo } from '../utils';
@@ -42,4 +41,4 @@ export type OptionsInput = Partial<Omit<Options, 'framework'>> & {
     framework?: PackageInfo | string
 };
 
-export type Config = Continu<Options, OptionsInput>;
+export type Config = Options;

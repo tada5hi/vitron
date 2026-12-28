@@ -24,8 +24,8 @@ export async function buildMainConfig(
     const inlineConfig : InlineConfig = {
         ...shared,
         define: {
-            NODE_ENV: `"${config.get('env')}"`,
-            PORT: `"${config.get('port')}"`,
+            NODE_ENV: `"${config.env}"`,
+            PORT: `"${config.port}"`,
         },
         build: {
             ...shared.build,
@@ -36,8 +36,8 @@ export async function buildMainConfig(
                     replace({
                         preventAssignment: true,
                         uncrypto: 'crypto',
-                        'process.env.NODE_ENV': `"${config.get('env')}"`,
-                        'process.env.PORT': `"${config.get('port')}"`,
+                        'process.env.NODE_ENV': `"${config.env}"`,
+                        'process.env.PORT': `"${config.port}"`,
                     }),
                 ],
             },
@@ -45,5 +45,5 @@ export async function buildMainConfig(
         server: {},
     };
 
-    return applyConfigHook(inlineConfig, config.get('mainConfig'));
+    return applyConfigHook(inlineConfig, config.mainConfig);
 }

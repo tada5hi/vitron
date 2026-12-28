@@ -51,10 +51,10 @@ export class DevCommand implements CommandModule {
         // Port
         if (args.port !== null) {
             // Anything but digits is passed on as typed, so the error names it.
-            config.set('port', parsePort(/^\d+$/.test(args.port) ? Number(args.port) : args.port));
+            config.port = parsePort(/^\d+$/.test(args.port) ? Number(args.port) : args.port);
         }
 
-        config.set('env', EnvironmentName.DEVELOPMENT);
+        config.env = EnvironmentName.DEVELOPMENT;
 
         const controller = new AbortController();
         const stop = () => controller.abort();

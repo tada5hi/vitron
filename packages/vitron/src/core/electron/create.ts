@@ -8,7 +8,7 @@
 import type { ChildProcess } from 'node:child_process';
 import process from 'node:process';
 import kill from 'tree-kill';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import type { Logger } from 'vite';
 import type { Config } from '../../config';
 import { AppName } from '../../apps/constants';
@@ -37,7 +37,7 @@ export function createElectron(
         const child = spawn('electron', [
             getAppDestinationDirectoryPath(config, AppName.MAIN),
         ], {
-            cwd: config.get('rootPath'),
+            cwd: config.rootPath,
             stdio: 'inherit',
         });
 

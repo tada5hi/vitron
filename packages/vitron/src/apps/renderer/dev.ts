@@ -6,6 +6,8 @@
  */
 
 import type { ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { connect } from 'node:net';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import kill from 'tree-kill';
@@ -122,6 +124,23 @@ function terminateProcess(child: ChildProcess) : Promise<void> {
     }).finally(() => clearTimeout(timer));
 }
 
+// Connecting finds a listener on any loopback address, while macOS lets a second process bind next to one.
+async function assertPortUnused(port: number, signal?: AbortSignal) : Promise<void> {
+    const socket = connect({ host: 'localhost', port });
+
+    try {
+        await once(socket, 'connect', { signal });
+    } catch {
+        signal?.throwIfAborted();
+
+        return;
+    } finally {
+        socket.destroy();
+    }
+
+    throw new Error(`Port ${port} is already in use. Stop the process using it or choose another port.`);
+}
+
 export function createRenderer(config: Config) : RendererProcess {
     let myProcess : ChildProcess | undefined;
     let closing : Promise<void> | undefined;
@@ -131,7 +150,7 @@ export function createRenderer(config: Config) : RendererProcess {
     let removeAbortListener: (() => void) | undefined;
 
     const waitForProcess = async (child: ChildProcess, signal?: AbortSignal) : Promise<void> => {
-        const url = `http://localhost:${config.get('port')}`;
+        const url = `http://localhost:${config.port}`;
         const launch = new AbortController();
         const waiting = AbortSignal.any([
             launch.signal,
@@ -206,7 +225,7 @@ export function createRenderer(config: Config) : RendererProcess {
 
         try {
             signal?.throwIfAborted();
-            await server.listen(config.get('port'));
+            await server.listen(config.port);
             signal?.throwIfAborted();
         } catch (error) {
             signal?.removeEventListener('abort', closeOnAbort);
@@ -234,6 +253,11 @@ export function createRenderer(config: Config) : RendererProcess {
         }
 
         signal?.throwIfAborted();
+
+        // Readiness only proves that something answers, so nothing else may answer before the launch. Vite checks its own port.
+        if (config.rendererDevCommand || config.framework) {
+            await assertPortUnused(config.port, signal);
+        }
 
         const child = spawnRendererProcess(config);
 

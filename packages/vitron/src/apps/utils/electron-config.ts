@@ -26,22 +26,22 @@ export async function buildElectronConfig(
     config: Config,
     app: AppName.MAIN | AppName.PRELOAD,
 ) : Promise<InlineConfig | undefined> {
-    const packageJson = await read(path.join(config.get('rootPath'), 'package.json'));
+    const packageJson = await read(path.join(config.rootPath, 'package.json'));
 
     const dependencies : string[] = Object.keys(packageJson.dependencies || {});
     const peerDependencies : string[] = Object.keys(packageJson.peerDependencies || {});
 
     const directory = app === AppName.MAIN ?
-        config.get('mainDirectory') :
-        config.get('preloadDirectory');
-    const entryFile = await findEntryFile(path.join(config.get('rootPath'), directory));
+        config.mainDirectory :
+        config.preloadDirectory;
+    const entryFile = await findEntryFile(path.join(config.rootPath, directory));
 
     if (!entryFile) {
         return undefined;
     }
 
     return {
-        mode: config.get('env'),
+        mode: config.env,
         root: getAppDirectoryPath(config, app),
         optimizeDeps: { rolldownOptions: { transform: { target: 'es2020' } } },
         build: {

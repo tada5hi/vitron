@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import { getRandomPort } from 'get-port-please';
 import { createLogger } from 'vite';
 import type { InlineConfig, ViteDevServer } from 'vite';
@@ -27,7 +27,7 @@ import * as rendererProcesses from '../../../src/apps/renderer/ps';
 import { buildConfig } from '../../../src/config/utils/build';
 import { buildWithWatchHook } from '../../../src/core/vite/build';
 
-vi.mock('cross-spawn', () => ({ default: vi.fn() }));
+vi.mock('cross-spawn', () => ({ spawn: vi.fn() }));
 vi.mock('../../../src/core/vite/build', async (importOriginal: () => Promise<{ buildWithWatchHook: typeof buildWithWatchHook }>) => {
     const actual = await importOriginal();
 
@@ -235,7 +235,7 @@ it('starts main, preload, renderer, then Electron in order', async () => {
 
     await app.electronLive();
     expect([...new Set(events)].slice(0, 4)).toEqual(['main:built', 'preload:built', 'renderer:created', 'electron:start']);
-    expect(await (await fetch(`http://127.0.0.1:${app.config.get('port')}`)).text()).toContain('session renderer');
+    expect(await (await fetch(`http://127.0.0.1:${app.config.port}`)).text()).toContain('session renderer');
 
     app.controller.abort();
     await result;
@@ -246,7 +246,7 @@ it('starts main, preload, renderer, then Electron in order', async () => {
 it('rejects an unsupported Next before starting anything', async () => {
     const app = await fixture();
 
-    app.config.set('framework', { name: 'next', version: '13.5.0' });
+    app.config.framework = { name: 'next', version: '13.5.0' };
     await app.start();
 
     expect(app.outcome()).toBeInstanceOf(Error);
@@ -260,8 +260,8 @@ it('a custom dev command skips the Next version check', async () => {
     const child = new ChildProcess();
 
     vi.spyOn(child, 'kill').mockReturnValue(true);
-    app.config.set('framework', { name: 'next', version: '13.5.0' });
-    app.config.set('rendererDevCommand', () => 'custom dev');
+    app.config.framework = { name: 'next', version: '13.5.0' };
+    app.config.rendererDevCommand = () => 'custom dev';
 
     const spawnRenderer = vi.spyOn(rendererProcesses, 'spawnRendererProcess').mockReturnValue(child);
     const result = app.start();
@@ -306,7 +306,7 @@ it('closes watchers when cancelled before first readiness', async () => {
     const compiling = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
 
-    app.config.set('mainConfig', () => ({
+    app.config.mainConfig = () => ({
         configFile: false,
         logLevel: 'silent',
         plugins: [{
@@ -319,7 +319,7 @@ it('closes watchers when cancelled before first readiness', async () => {
                 events.push('main:closed');
             },
         }],
-    }));
+    });
 
     const result = app.start();
 
@@ -365,7 +365,7 @@ it('ignores preload rebuilds until the renderer is ready', async () => {
         response.end('external renderer');
     });
 
-    server.listen(app.config.get('port'));
+    server.listen(app.config.port);
     await once(server, 'listening');
 
     const child = new ChildProcess();

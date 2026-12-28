@@ -162,8 +162,11 @@ it('confines packaged file requests to visible files inside the renderer directo
         await writeFile(path.join(`${directory}-private`, 'secret.txt'), 'sibling');
         await serve(window as unknown as BrowserWindow, { directory });
 
+        // The HTTP adapter refuses dot segments before any file is looked up.
+        expect(await status(url, '/../secret.txt')).toBe(400);
+        expect(await status(url, '/%2e%2e/secret.txt')).toBe(400);
+
         for (const requestPath of [
-            '/../secret.txt',
             '/%2e%2e%2fsecret.txt',
             '/..%5csecret.txt',
             '/%2e%2e%2frenderer-private%2fsecret.txt',

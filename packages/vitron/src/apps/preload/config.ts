@@ -28,5 +28,5 @@ export async function buildPreloadConfig(
         },
     };
 
-    return applyConfigHook(inlineConfig, config.get('preloadConfig'));
+    return applyConfigHook(inlineConfig, config.preloadConfig);
 }

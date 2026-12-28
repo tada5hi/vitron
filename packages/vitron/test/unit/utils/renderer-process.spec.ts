@@ -10,10 +10,9 @@ import {
 import { spawnRendererProcess } from '../../../src/apps/renderer/ps';
 import { Framework } from '../../../src/utils';
 
-const { spawn, shellSpawn } = vi.hoisted(() => ({ spawn: vi.fn(), shellSpawn: vi.fn() }));
+const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }));
 
-vi.mock('cross-spawn', () => ({ default: spawn }));
-vi.mock('node:child_process', () => ({ spawn: shellSpawn }));
+vi.mock('cross-spawn', () => ({ spawn }));
 
 const rootPath = '/project';
 
@@ -25,7 +24,7 @@ function createConfig(values: Record<string, any>) {
         ...values,
     };
 
-    return { get: (key?: string) => (key ? (all as any)[key] : all) } as any;
+    return all as any;
 }
 
 describe.each([
@@ -37,7 +36,6 @@ describe.each([
 
     beforeEach(() => {
         spawn.mockReset();
-        shellSpawn.mockReset();
         Object.defineProperty(process, 'platform', { ...original, value: platform });
     });
 
@@ -48,18 +46,17 @@ describe.each([
     it('runs a custom command through a shell from the project root', () => {
         const child = {};
 
-        shellSpawn.mockReturnValueOnce(child);
+        spawn.mockReturnValueOnce(child);
 
         const result = spawnRendererProcess(createConfig({ rendererDevCommand: () => 'custom dev --flag' }));
 
         expect(result).toBe(child);
-        expect(shellSpawn.mock.calls).toEqual([['custom dev --flag', {
+        expect(spawn.mock.calls).toEqual([['custom dev --flag', {
             shell: true,
             cwd: rootPath,
             stdio: 'inherit',
             detached,
         }]]);
-        expect(spawn).not.toHaveBeenCalled();
     });
 
     it.each([

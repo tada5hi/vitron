@@ -15,17 +15,17 @@ export function getAppDirectoryPath(config: Config, app: `${AppName}`) {
 
     switch (app) {
         case AppName.MAIN: {
-            directoryPath = path.resolve(config.get('rootPath'), config.get('mainDirectory'));
+            directoryPath = path.resolve(config.rootPath, config.mainDirectory);
 
             break;
         }
         case AppName.PRELOAD: {
-            directoryPath = path.resolve(config.get('rootPath'), config.get('preloadDirectory'));
+            directoryPath = path.resolve(config.rootPath, config.preloadDirectory);
 
             break;
         }
         default: {
-            directoryPath = path.resolve(config.get('rootPath'), config.get('rendererDirectory'));
+            directoryPath = path.resolve(config.rootPath, config.rendererDirectory);
 
             break;
         }
@@ -35,21 +35,21 @@ export function getAppDirectoryPath(config: Config, app: `${AppName}`) {
 }
 
 export function getAppDestinationDirectoryPath(config: Config, app: `${AppName}`) {
-    return path.join(config.get('rootPath'), config.get('buildDirectory'), app);
+    return path.join(config.rootPath, config.buildDirectory, app);
 }
 
 export function getBuildDirectoryPath(config: Config) {
-    return path.resolve(config.get('rootPath'), config.get('buildDirectory'));
+    return path.resolve(config.rootPath, config.buildDirectory);
 }
 
 export async function clearBuildDirectory(config: Config) {
-    const entrypointDistDirectory = path.join(config.get('rootPath'), config.get('buildDirectory'));
+    const entrypointDistDirectory = path.join(config.rootPath, config.buildDirectory);
 
     await ensureDirectoryNotExists(entrypointDistDirectory);
 }
 
 export async function createBuildDirectory(config: Config) {
-    const buildDirectory = path.join(config.get('rootPath'), config.get('buildDirectory'));
+    const buildDirectory = path.join(config.rootPath, config.buildDirectory);
 
     await ensureDirectoryExists(buildDirectory);
 }

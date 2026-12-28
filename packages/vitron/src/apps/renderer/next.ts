@@ -10,13 +10,13 @@ import type { Config } from '../../config';
 import { Framework } from '../../utils';
 
 export function assertSupportedNext(config: Config): void {
-    const framework = config.get('framework') as { name?: unknown, version?: unknown } | string | undefined;
+    const { framework } = config;
 
-    if (!framework || typeof framework !== 'object' || framework.name !== Framework.NEXT) {
+    if (framework?.name !== Framework.NEXT) {
         return;
     }
 
-    const version = typeof framework.version === 'string' ? semver.valid(framework.version) : null;
+    const version = semver.valid(framework.version);
 
     if (!version) {
         throw new Error('Could not determine the Next.js version. Install next in this project.');

@@ -19,13 +19,13 @@ export async function buildRendererConfig(
     config: Config,
     env: `${EnvironmentName}`,
 ) : Promise<InlineConfig> {
-    const packageJson = await read(path.join(config.get('rootPath'), 'package.json'));
+    const packageJson = await read(path.join(config.rootPath, 'package.json'));
 
     const dependencies : string[] = Object.keys(packageJson.dependencies || {});
     const peerDependencies : string[] = Object.keys(packageJson.peerDependencies || {});
 
     const inlineConfig : InlineConfig = {
-        mode: env || config.get('env'),
+        mode: env || config.env,
         root: getAppDirectoryPath(config, AppName.RENDERER),
         build: {
             emptyOutDir: false,
@@ -52,5 +52,5 @@ export async function buildRendererConfig(
         }];
     }
 
-    return applyConfigHook(inlineConfig, config.get('rendererConfig'));
+    return applyConfigHook(inlineConfig, config.rendererConfig);
 }
