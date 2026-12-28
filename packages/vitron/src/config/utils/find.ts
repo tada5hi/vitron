@@ -17,7 +17,10 @@ export async function loadOptions(path?: string) : Promise<OptionsInput> {
     for (const fileInfo of fileInfos) {
         const { default: options } = await readAsModule(fileInfo);
 
-        items.push(options);
+        // smob stops at the first empty source, so one would discard the remaining files.
+        if (options) {
+            items.push(options);
+        }
     }
 
     return merge({}, ...items);

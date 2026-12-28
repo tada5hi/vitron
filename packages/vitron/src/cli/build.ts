@@ -76,17 +76,14 @@ export class BuildCommand implements CommandModule {
 
         // ----------------------------------------------------
 
-        logStep('Building renderer');
         await buildRendererApp(config);
 
         // ----------------------------------------------------
 
-        logStep('Building main process');
         await buildMainApp(config);
 
         // ----------------------------------------------------
 
-        logStep('Building preload script');
         await buildPreloadApp(config);
 
         // ----------------------------------------------------

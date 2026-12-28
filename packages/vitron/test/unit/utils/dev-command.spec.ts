@@ -46,33 +46,18 @@ it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const)('aborts the session
     expect(process.listenerCount(signal)).toBe(before);
 });
 
-it.each([['4000', 4000], [4000, 4000]])('uses --port %s', async (port, expected) => {
+it('uses --port', async () => {
     const set = vi.fn();
 
     vi.mocked(createConfig).mockResolvedValueOnce({ get: vi.fn(), set } as any);
     runDevelopmentSession.mockResolvedValueOnce(undefined);
 
-    await new DevCommand().handler({ root: '/project', port } as any);
+    await new DevCommand().handler({ root: '/project', port: 4000 } as any);
 
-    expect(set).toHaveBeenCalledWith('port', expected);
+    expect(set).toHaveBeenCalledWith('port', 4000);
 });
 
-it.each(['abc', '4000abc', '4000.5', 0, 65536])('rejects --port %s without starting a session', async (port) => {
-    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-    const write = vi.spyOn(process.stderr, 'write').mockImplementation(((_chunk: string, done: () => void) => {
-        done();
-
-        return true;
-    }) as any);
-
-    try {
-        await new DevCommand().handler({ root: '/project', port } as any);
-
-        expect(exit).toHaveBeenCalledWith(1);
-        expect(write.mock.calls.join('')).toContain('Invalid port');
-        expect(runDevelopmentSession).not.toHaveBeenCalled();
-    } finally {
-        exit.mockRestore();
-        write.mockRestore();
-    }
+it.each([Number.parseInt('abc', 10), 4000.5, 0, 65536])('rejects --port %s without starting a session', async (port) => {
+    await expect(new DevCommand().handler({ root: '/project', port } as any)).rejects.toThrow('Invalid port');
+    expect(runDevelopmentSession).not.toHaveBeenCalled();
 });

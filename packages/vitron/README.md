@@ -215,7 +215,7 @@ export default {
 
 `rendererConfig` applies to the built-in Vite renderer. Nuxt and Next.js read their own configuration files.
 
-In development the built-in renderer forwards browser console warnings, errors and unhandled failures to the terminal. Return `{ server: { forwardConsole: false } }` from `rendererConfig` to turn that off.
+In development the built-in renderer forwards browser console warnings, errors and unhandled failures to the terminal. Set `server.forwardConsole` to `false` in `rendererConfig` or the renderer's Vite config to turn that off.
 
 ### License inventory
 

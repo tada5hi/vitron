@@ -14,7 +14,7 @@ import semver from 'semver';
 import { build } from 'vite';
 import type { Config } from '../../config';
 import { EnvironmentName } from '../../constants';
-import { Framework, isPackageInfo } from '../../utils';
+import { Framework, isPackageInfo, logStep } from '../../utils';
 import { moveAppRendererDirectory } from './move';
 import { buildRendererConfig } from './config';
 import { assertSupportedNext } from './next';
@@ -30,6 +30,8 @@ function assertRendererBuildResult(result: SpawnSyncReturns<Buffer>, command: st
 }
 
 export async function buildRendererApp(config: Config): Promise<void> {
+    logStep('Building renderer');
+
     const execOptions: SpawnOptions = {
         cwd: config.get('rootPath'),
         stdio: 'inherit',

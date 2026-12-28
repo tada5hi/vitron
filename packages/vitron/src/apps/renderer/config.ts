@@ -43,8 +43,11 @@ export async function buildRendererConfig(
     };
 
     if (inlineConfig.mode === EnvironmentName.DEVELOPMENT) {
-        // Vite enables this by itself only when it detects a coding agent.
-        inlineConfig.server = { forwardConsole: true };
+        // Vite enables this by itself only when it detects a coding agent. An inline value would override the renderer's own Vite config.
+        inlineConfig.plugins = [{
+            name: 'vitron:forward-console',
+            config: ({ server }) => ({ server: { forwardConsole: server?.forwardConsole ?? true } }),
+        }];
     }
 
     return applyConfigHook(inlineConfig, config.get('rendererConfig'));

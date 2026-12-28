@@ -8,6 +8,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { resolveConfig } from 'vite';
 import { expect, it } from 'vitest';
 import { buildConfig, loadOptions } from '../../../src/config';
 import { buildMainConfig } from '../../../src/apps/main/config';
@@ -167,22 +168,35 @@ it.each([0, -1, 9000.5, 65536, NaN, '9000'])('rejects port %s instead of falling
     expect(() => buildConfig({ port: port as number })).toThrow(`Invalid port ${port}`);
 });
 
+it.each(['export default undefined;', 'export default null;'])('keeps other files when one contains %s', async (body) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-empty-'));
+
+    try {
+        await writeFile(path.join(root, 'vitron.config.ts'), body);
+        await writeFile(path.join(root, 'vitron.config.mjs'), body);
+        await writeFile(path.join(root, 'vitron.config.json'), '{"port":9123}');
+
+        expect(await loadOptions(root)).toEqual({ port: 9123 });
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
 it.each([
-    [EnvironmentName.DEVELOPMENT, undefined, true],
-    [EnvironmentName.DEVELOPMENT, false, false],
-    [EnvironmentName.PRODUCTION, undefined, undefined],
-])('forwards renderer console output in %s with override %s', async (env, override, expected) => {
+    ['by default', {}, '{}', true],
+    ['unless rendererConfig disables it', { rendererConfig: () => ({ server: { forwardConsole: false } }) }, '{}', false],
+    ['unless the Vite config disables it', {}, '{ server: { forwardConsole: false } }', false],
+])('forwards renderer console output in development %s', async (_label, options, viteConfig, enabled) => {
     const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-console-'));
 
     try {
+        await mkdir(path.join(root, 'src/renderer'), { recursive: true });
         await writeFile(path.join(root, 'package.json'), '{}');
+        await writeFile(path.join(root, 'src/renderer/vite.config.mjs'), `export default ${viteConfig};`);
 
-        const config = buildConfig({
-            rootPath: root,
-            ...(override === undefined ? {} : { rendererConfig: () => ({ server: { forwardConsole: override } }) }),
-        });
+        const config = await buildRendererConfig(buildConfig({ rootPath: root, ...options }), EnvironmentName.DEVELOPMENT);
 
-        expect((await buildRendererConfig(config, env)).server?.forwardConsole).toBe(expected);
+        expect((await resolveConfig(config, 'serve')).server.forwardConsole.enabled).toBe(enabled);
     } finally {
         await rm(root, { recursive: true, force: true });
     }

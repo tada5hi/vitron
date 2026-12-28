@@ -7,5 +7,6 @@
 
 export * from './build';
 export * from './dev';
+export * from './failure';
 export * from './init';
 export * from './types';
