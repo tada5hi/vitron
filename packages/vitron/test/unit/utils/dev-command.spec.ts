@@ -1,5 +1,6 @@
 import {
     afterEach,
+    beforeEach,
     expect,
     it,
     vi,
@@ -16,8 +17,13 @@ vi.mock('../../../src/config', async (importOriginal) => ({
     createConfig: vi.fn(async () => ({})),
 }));
 
+beforeEach(() => {
+    vi.spyOn(process, 'exit').mockImplementation((() => undefined) as any);
+});
+
 afterEach(() => {
     runDevelopmentSession.mockReset();
+    vi.restoreAllMocks();
 });
 
 it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const)('aborts the session on %s and removes its handler afterwards', async (signal) => {
@@ -60,4 +66,5 @@ it('uses --port', async () => {
 it.each(['abc', '4000.5', '0x1F90', '0', '65536'])('rejects --port %s without starting a session', async (port) => {
     await expect(new DevCommand().handler({ root: '/project', port } as any)).rejects.toThrow('Invalid port');
     expect(runDevelopmentSession).not.toHaveBeenCalled();
+    expect(process.exit).not.toHaveBeenCalled();
 });

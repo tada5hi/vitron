@@ -43,10 +43,6 @@ export function createElectron(
 
         myProcess = child;
 
-        child.on('message', (data) => {
-            logger.info(`${data}`);
-        });
-
         let spawned = false;
 
         const launched = new Promise<void>((resolve, reject) => {

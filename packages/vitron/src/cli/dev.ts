@@ -73,5 +73,8 @@ export class DevCommand implements CommandModule {
             process.removeListener('SIGHUP', stop);
             process.removeListener('SIGQUIT', stop);
         }
+
+        // Handles a Vite plugin left open, such as a timer, would keep the finished command running.
+        process.exit();
     }
 }

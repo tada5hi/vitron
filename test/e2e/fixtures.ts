@@ -290,7 +290,7 @@ export default {
 
                     // Signal only the CLI so descendants must be released by the session.
                     expect(child.kill('SIGTERM')).toBe(true);
-                    expect(await finishWithin(exited, 10_000), `CLI must exit naturally after SIGTERM.\n${output}`).toBe(true);
+                    expect(await finishWithin(exited, 10_000), `CLI must exit after SIGTERM.\n${output}`).toBe(true);
                     expect(child.exitCode, output).toBe(0);
                     expect(child.signalCode).toBeNull();
 
@@ -304,7 +304,7 @@ export default {
                     const pids = (await readFile(electronPids, 'utf8')).trim().split('\n').map(Number);
 
                     process.kill(pids.at(-1)!, 'SIGUSR2');
-                    expect(await finishWithin(exited, 10_000), `CLI must exit naturally after Electron quits.\n${output}`).toBe(true);
+                    expect(await finishWithin(exited, 10_000), `CLI must exit after Electron quits.\n${output}`).toBe(true);
                     expect(child.exitCode, output).toBe(0);
                     expect(child.signalCode).toBeNull();
 
