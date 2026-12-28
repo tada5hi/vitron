@@ -10,6 +10,23 @@
 
 ---
 
+> [!NOTE]
+> If you find Vitron useful, please consider giving it [a star on GitHub](https://github.com/tada5hi/vitron). Thanks! ⭐
+
+## Table of Contents
+
+- [Why Vitron?](#why-vitron)
+- [Quick start](#quick-start)
+- [Examples](#examples)
+  - [Vanilla](#vanilla)
+  - [Nuxt](#nuxt)
+  - [Next.js](#nextjs)
+- [Connect your renderer to Electron](#connect-your-renderer-to-electron)
+- [Dig deeper](#dig-deeper)
+- [Packages](#packages)
+- [Development](#development)
+- [License](#license)
+
 ## Why Vitron?
 
 An Electron application has more than a renderer to build. Vitron connects the main, preload and renderer development cycles and hands the resulting application to electron-builder.
