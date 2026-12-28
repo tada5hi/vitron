@@ -1,6 +1,7 @@
 import { access, readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ app: {}, contextBridge: {} }));
@@ -54,5 +55,5 @@ it('runs the package root through its ESM export', async () => {
     });
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('Usage: vitron');
+    expect(stripVTControlCharacters(result.stdout)).toContain('USAGE vitron');
 });

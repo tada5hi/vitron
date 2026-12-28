@@ -7,74 +7,67 @@
 
 import process from 'node:process';
 import { createLogger } from 'vite';
-import type { Arguments, Argv, CommandModule } from 'yargs';
+import { defineCommand } from 'citty';
 import { runDevelopmentSession } from '../apps/dev';
 import { createConfig, parsePort } from '../config';
 import { EnvironmentName } from '../constants';
 
-import type { IDevArguments } from './types';
-
-
-
-export class DevCommand implements CommandModule {
-    command = 'dev';
-
-    describe = 'Run application in dev mode.';
-
-    builder(args: Argv) {
-        return args
-            .option('root', {
+export function defineDevCommand() {
+    return defineCommand({
+        meta: {
+            name: 'dev',
+            description: 'Run application in dev mode.',
+        },
+        args: {
+            root: {
+                type: 'string',
                 alias: 'r',
                 default: process.cwd(),
-                describe: 'Path to your project root directory.',
-            })
-            .option('port', {
-                alias: 'p',
+                description: 'Path to your project root directory.',
+            },
+            port: {
                 type: 'string',
-                requiresArg: true,
-                default: null,
-                describe: 'Port of the application server in dev mode.',
-            });
-    }
+                alias: 'p',
+                description: 'Port of the application server in dev mode.',
+            },
+        },
+        async run({ args }) {
+            const logger = createLogger();
 
-    async handler(raw: Arguments) {
-        const args = raw as IDevArguments;
+            // Project directory
+            const baseDirectoryPath = args.root || process.cwd();
 
-        const logger = createLogger();
+            // Config
+            const config = await createConfig(baseDirectoryPath);
 
-        // Project directory
-        const baseDirectoryPath = args.root || process.cwd();
+            // Port
+            if (args.port !== undefined) {
+                // Anything but digits is passed on as typed, so the error names it.
+                config.port = parsePort(/^\d+$/.test(args.port) ? Number(args.port) : args.port);
+            }
 
-        // Config
-        const config = await createConfig(baseDirectoryPath);
+            config.env = EnvironmentName.DEVELOPMENT;
 
-        // Port
-        if (args.port !== null) {
-            // Anything but digits is passed on as typed, so the error names it.
-            config.port = parsePort(/^\d+$/.test(args.port) ? Number(args.port) : args.port);
-        }
+            const controller = new AbortController();
+            const stop = () => controller.abort();
 
-        config.env = EnvironmentName.DEVELOPMENT;
+            process.on('SIGINT', stop);
+            process.on('SIGTERM', stop);
+            // The renderer leads its own session, so terminal-generated signals miss it and it must be stopped explicitly.
+            process.on('SIGHUP', stop);
+            process.on('SIGQUIT', stop);
 
-        const controller = new AbortController();
-        const stop = () => controller.abort();
+            try {
+                await runDevelopmentSession(config, logger, controller.signal);
+            } finally {
+                process.removeListener('SIGINT', stop);
+                process.removeListener('SIGTERM', stop);
+                process.removeListener('SIGHUP', stop);
+                process.removeListener('SIGQUIT', stop);
+            }
 
-        process.on('SIGINT', stop);
-        process.on('SIGTERM', stop);
-        // The renderer leads its own session, so terminal-generated signals miss it and it must be stopped explicitly.
-        process.on('SIGHUP', stop);
-        process.on('SIGQUIT', stop);
-
-        try {
-            await runDevelopmentSession(config, logger, controller.signal);
-        } finally {
-            process.removeListener('SIGINT', stop);
-            process.removeListener('SIGTERM', stop);
-            process.removeListener('SIGHUP', stop);
-            process.removeListener('SIGQUIT', stop);
-        }
-
-        // Handles a Vite plugin left open, such as a timer, would keep the finished command running.
-        process.exit();
-    }
+            // Handles a Vite plugin left open, such as a timer, would keep the finished command running.
+            process.exit();
+        },
+    });
 }
