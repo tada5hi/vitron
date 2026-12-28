@@ -2,7 +2,7 @@ import { ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { createServer as createNetServer } from 'node:net';
+import { connect, createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -109,9 +109,16 @@ function spawnLauncher(port: number, options: { exit?: boolean, ignoreSigterm?: 
     return child;
 }
 
+// Probing with bindPort could hold the port just as the worker binds it, which would crash the worker.
 async function waitForPort(port: number) {
     await vi.waitFor(async () => {
-        await expect(bindPort(port)).rejects.toMatchObject({ code: 'EADDRINUSE' });
+        const socket = connect({ host: HOST, port });
+
+        try {
+            await once(socket, 'connect');
+        } finally {
+            socket.destroy();
+        }
     }, { timeout: 10_000 });
 }
 
