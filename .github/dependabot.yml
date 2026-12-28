@@ -9,7 +9,9 @@ updates:
     # Maintain dependencies for npm
     - package-ecosystem: "npm"
       target-branch: "master"
-      directory: "/"
+      directories:
+          - "/"
+          - "/packages/vitron/assets/templates"
       schedule:
           interval: "daily"
       versioning-strategy: "increase"

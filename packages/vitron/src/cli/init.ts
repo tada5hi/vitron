@@ -8,11 +8,28 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import type { Arguments, Argv, CommandModule } from 'yargs';
-import { createConfig } from '../config';
+import { createConfig, findConfigFiles } from '../config';
 import { ASSETS_PATH } from '../constants';
 import { ensureDirectoryExists, logStep, logSuccess } from '../utils';
 
 import type { IInitArguments } from './types';
+
+const CONFIG_TEMPLATE = 'vitron.config.mjs';
+
+// npm leaves .gitignore files out of published packages, so the template is stored without the dot.
+const TARGET_NAMES: Record<string, string> = { gitignore: '.gitignore' };
+
+/**
+ * Let the scaffolded project depend on the release that created it.
+ */
+async function pinVitronVersion(content: string) : Promise<string> {
+    const manifest = JSON.parse(await fs.promises.readFile(path.join(ASSETS_PATH, '..', 'package.json'), 'utf-8'));
+    const template = JSON.parse(content);
+
+    template.devDependencies.vitron = `^${manifest.version}`;
+
+    return `${JSON.stringify(template, null, 4)}\n`;
+}
 
 async function getFiles(dir: string, relativePath = '') : Promise<string[]> {
     const direntMany = await fs.promises.readdir(dir, { withFileTypes: true });
@@ -67,12 +84,22 @@ export class InitCommand implements CommandModule {
 
         const templateFiles = await getFiles(tplPath);
 
+        // All config files are merged, so a second one would override the settings of the project.
+        const hasConfigFile = (await findConfigFiles(baseDirectoryPath)).length > 0;
+
         for (const templateFile of templateFiles) {
+            if (templateFile === CONFIG_TEMPLATE && hasConfigFile) {
+                logStep('Kept the existing vitron.config file');
+
+                continue;
+            }
+
             const sourceFilePath = path.join(tplPath, templateFile);
+            const targetFile = TARGET_NAMES[templateFile] ?? templateFile;
 
             const destinationFilePath = path.join(
                 config.rootPath,
-                templateFile,
+                targetFile,
             );
 
             const destinationDirectoryPath = path.dirname(destinationFilePath);
@@ -81,7 +108,7 @@ export class InitCommand implements CommandModule {
 
             try {
                 await fs.promises.access(destinationFilePath, fs.constants.F_OK | fs.constants.R_OK);
-                logStep(`Kept ${templateFile}`);
+                logStep(`Kept ${targetFile}`);
             } catch {
                 const content = await fs.promises.readFile(
                     path.join(sourceFilePath),
@@ -90,10 +117,10 @@ export class InitCommand implements CommandModule {
 
                 await fs.promises.writeFile(
                     destinationFilePath,
-                    content,
+                    templateFile === 'package.json' ? await pinVitronVersion(content) : content,
                     { encoding: 'utf-8' },
                 );
-                logSuccess(`Created ${templateFile}`);
+                logSuccess(`Created ${targetFile}`);
             }
         }
 

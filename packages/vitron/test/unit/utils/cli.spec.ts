@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
+    access,
     mkdir,
     mkdtemp,
     readFile,
@@ -84,8 +85,34 @@ it('scaffolds into --root without escape codes in redirected output', async () =
         expect(result.status, result.stderr).toBe(0);
         expect(result.stdout).toContain('vitron Created package.json');
         expect(result.stdout).toContain('vitron Next steps: npm install, then npm run dev');
-        expect(JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).name).toBe('vitron-app');
+
+        const scaffold = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+
+        expect(scaffold.name).toBe('vitron-app');
+        expect(scaffold.devDependencies.vitron).toBe(`^${manifest.version}`);
+        // electron-builder rejects .deb targets without these.
+        expect(scaffold.homepage).toBeTruthy();
+        expect(scaffold.author.email).toBeTruthy();
+        expect(await readFile(path.join(root, '.gitignore'), 'utf8')).toContain('.vitron');
+        await expect(access(path.join(root, 'gitignore'))).rejects.toThrow();
+        await expect(access(path.join(root, 'vitron.config.mjs'))).resolves.toBeUndefined();
         expect(stripVTControlCharacters(result.stdout)).toBe(result.stdout);
+    } finally {
+        await removeRoot(root);
+    }
+});
+
+it('does not add a second config file to an existing project', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-existing-config-'));
+
+    try {
+        await writeFile(path.join(root, 'vitron.config.js'), 'module.exports = { port: 4321 };');
+
+        const result = spawnSync(process.execPath, [cliPath, 'init', '--root', root], { encoding: 'utf8', timeout: 10_000 });
+
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stdout).toContain('Kept the existing vitron.config file');
+        await expect(access(path.join(root, 'vitron.config.mjs'))).rejects.toThrow();
     } finally {
         await removeRoot(root);
     }

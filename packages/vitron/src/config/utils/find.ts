@@ -9,10 +9,14 @@ import { locateMany, readAsModule } from 'locter';
 import { merge } from 'smob';
 import type { OptionsInput } from '../types';
 
+export async function findConfigFiles(path?: string) {
+    return locateMany('vitron.config.{ts,cts,mts,cjs,mjs,js,json}', { cwd: path });
+}
+
 export async function loadOptions(path?: string) : Promise<OptionsInput> {
     const items : OptionsInput[] = [];
 
-    const fileInfos = await locateMany('vitron.config.{ts,cts,mts,cjs,mjs,js,json}', { cwd: path });
+    const fileInfos = await findConfigFiles(path);
 
     for (const fileInfo of fileInfos) {
         const { default: options } = await readAsModule(fileInfo);

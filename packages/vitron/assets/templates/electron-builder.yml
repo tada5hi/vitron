@@ -1,8 +1,9 @@
 appId: com.example.electron
+productName: Vitron App
 directories:
     output: dist
     buildResources: resources
-artifactName: app-${version}.${ext}
+artifactName: app-${version}-${arch}.${ext}
 files:
     - from: .
       filter:
@@ -13,8 +14,6 @@ allowMissingDependencies: false
 publish: null
 win:
     target: nsis
-nsis:
-    differentialPackage: true
 linux:
     target: deb
 mac:
