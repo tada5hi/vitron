@@ -53,6 +53,28 @@ it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const)('aborts the session
     expect(process.listenerCount(signal)).toBe(before);
 });
 
+it('exits only after a slow pipe took the remaining output', async () => {
+    let flushed: (() => void) | undefined;
+
+    vi.spyOn(process.stdout, 'writableLength', 'get').mockReturnValue(1);
+    vi.spyOn(process.stdout, 'write').mockImplementation(((_chunk: string, callback: () => void) => {
+        flushed = callback;
+
+        return false;
+    }) as any);
+    runDevelopmentSession.mockResolvedValueOnce(undefined);
+
+    const running = runCommand(defineDevCommand(), { rawArgs: ['--root', '/project'] });
+
+    await vi.waitFor(() => expect(flushed).toBeDefined());
+    expect(process.exit).not.toHaveBeenCalled();
+
+    flushed!();
+    await running;
+
+    expect(process.exit).toHaveBeenCalledOnce();
+});
+
 it('uses --port', async () => {
     const config = {};
 

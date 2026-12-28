@@ -66,6 +66,13 @@ export function defineDevCommand() {
                 process.removeListener('SIGQUIT', stop);
             }
 
+            // process.exit() drops whatever a full pipe has not taken yet.
+            await Promise.all([process.stdout, process.stderr]
+                .filter((stream) => stream.writableLength > 0)
+                .map((stream) => new Promise<void>((resolve) => {
+                    stream.write('', () => resolve());
+                })));
+
             // Handles a Vite plugin left open, such as a timer, would keep the finished command running.
             process.exit();
         },
