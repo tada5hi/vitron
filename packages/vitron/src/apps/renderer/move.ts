@@ -15,12 +15,12 @@ import { getAppDirectoryPath } from '../utils';
 export async function moveAppRendererDirectory(
     config: Config,
 ) {
-    const destinationBasePath = path.resolve(config.get('rootPath'), config.get('buildDirectory'));
+    const destinationBasePath = path.resolve(config.rootPath, config.buildDirectory);
 
     await ensureDirectoryExists(destinationBasePath);
 
     const sourcePath = getAppDirectoryPath(config, AppName.RENDERER);
-    const sourceDistPath = path.resolve(sourcePath, config.get('rendererBuildDirectory'));
+    const sourceDistPath = path.resolve(sourcePath, config.rendererBuildDirectory);
 
     const destinationPath = path.join(destinationBasePath, AppName.RENDERER);
 

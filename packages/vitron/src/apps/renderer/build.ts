@@ -32,19 +32,19 @@ export async function buildRendererApp(config: Config): Promise<void> {
     logStep('Building renderer');
 
     const execOptions: SpawnOptions = {
-        cwd: config.get('rootPath'),
+        cwd: config.rootPath,
         stdio: 'inherit',
         detached: false,
     };
 
-    const command = config.get('rendererBuildCommand');
+    const command = config.rendererBuildCommand;
 
     if (command) {
-        const commandLine = command(config.get());
+        const commandLine = command(config);
 
         assertRendererBuildResult(spawnSync(commandLine, {
             shell: true,
-            cwd: config.get('rootPath'),
+            cwd: config.rootPath,
             stdio: 'inherit',
         }), commandLine);
         await moveAppRendererDirectory(config);
@@ -54,24 +54,24 @@ export async function buildRendererApp(config: Config): Promise<void> {
 
     assertSupportedNext(config);
 
-    const framework = config.get('framework');
+    const { framework } = config;
 
     if (isPackageInfo(framework)) {
         switch (framework.name) {
             case Framework.NUXT: {
                 if (semver.gte(framework.version, '3.0.0')) {
-                    assertRendererBuildResult(spawnSync('nuxi', ['build', config.get('rendererDirectory')], execOptions), 'nuxi build');
-                    assertRendererBuildResult(spawnSync('nuxi', ['generate', config.get('rendererDirectory')], execOptions), 'nuxi generate');
+                    assertRendererBuildResult(spawnSync('nuxi', ['build', config.rendererDirectory], execOptions), 'nuxi build');
+                    assertRendererBuildResult(spawnSync('nuxi', ['generate', config.rendererDirectory], execOptions), 'nuxi generate');
                 } else {
-                    assertRendererBuildResult(spawnSync('nuxt', ['build', config.get('rendererDirectory')], execOptions), 'nuxt build');
-                    assertRendererBuildResult(spawnSync('nuxt', ['generate', config.get('rendererDirectory')], execOptions), 'nuxt generate');
+                    assertRendererBuildResult(spawnSync('nuxt', ['build', config.rendererDirectory], execOptions), 'nuxt build');
+                    assertRendererBuildResult(spawnSync('nuxt', ['generate', config.rendererDirectory], execOptions), 'nuxt generate');
                 }
 
                 break;
             }
             case Framework.NEXT: {
-                const rendererPath = path.resolve(config.get('rootPath'), config.get('rendererDirectory'));
-                const outputPath = path.resolve(rendererPath, config.get('rendererBuildDirectory'));
+                const rendererPath = path.resolve(config.rootPath, config.rendererDirectory);
+                const outputPath = path.resolve(rendererPath, config.rendererBuildDirectory);
                 const indexPath = path.join(outputPath, 'index.html');
 
                 // Only an earlier export (marked by _next) is cleared, judged on real paths so a symlink cannot lead the removal out of the renderer.
@@ -90,7 +90,7 @@ export async function buildRendererApp(config: Config): Promise<void> {
                 // Output that could not be cleared must at least be rewritten, or a leftover index.html would get packaged.
                 const previous = fs.statSync(indexPath, { throwIfNoEntry: false })?.mtimeMs;
 
-                assertRendererBuildResult(spawnSync('next', ['build', config.get('rendererDirectory')], execOptions), 'next build');
+                assertRendererBuildResult(spawnSync('next', ['build', config.rendererDirectory], execOptions), 'next build');
 
                 const current = fs.statSync(indexPath, { throwIfNoEntry: false })?.mtimeMs;
 

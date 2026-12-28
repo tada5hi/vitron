@@ -37,7 +37,7 @@ export function createElectron(
         const child = spawn('electron', [
             getAppDestinationDirectoryPath(config, AppName.MAIN),
         ], {
-            cwd: config.get('rootPath'),
+            cwd: config.rootPath,
             stdio: 'inherit',
         });
 

@@ -58,7 +58,7 @@ export class BuildCommand implements CommandModule {
         // Config
         const config = await createConfig(rootPath);
 
-        config.set('env', EnvironmentName.PRODUCTION);
+        config.env = EnvironmentName.PRODUCTION;
 
         const configFileName = args.config || 'electron-builder.yml';
 

@@ -35,7 +35,7 @@ function createConfig(values: Record<string, any>) {
         ...values, 
     };
 
-    return { get: (key?: string) => (key ? (all as any)[key] : all) } as any;
+    return all as any;
 }
 
 const custom = () => createConfig({ rendererBuildCommand: () => 'custom tool --flag' });

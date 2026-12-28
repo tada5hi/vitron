@@ -71,7 +71,7 @@ export class InitCommand implements CommandModule {
             const sourceFilePath = path.join(tplPath, templateFile);
 
             const destinationFilePath = path.join(
-                config.get('rootPath'),
+                config.rootPath,
                 templateFile,
             );
 

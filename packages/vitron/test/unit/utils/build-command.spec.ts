@@ -7,7 +7,7 @@ import { BuildCommand } from '../../../src/cli/build';
 const { sync } = vi.hoisted(() => ({ sync: vi.fn() }));
 
 vi.mock('cross-spawn', () => ({ spawnSync: sync }));
-vi.mock('../../../src/config', () => ({ createConfig: async () => ({ set: vi.fn() }) }));
+vi.mock('../../../src/config', () => ({ createConfig: async () => ({}) }));
 vi.mock('../../../src/apps/main', () => ({ buildMainApp: vi.fn() }));
 vi.mock('../../../src/apps/preload', () => ({ buildPreloadApp: vi.fn() }));
 vi.mock('../../../src/apps/renderer', () => ({ buildRendererApp: vi.fn() }));

@@ -131,7 +131,7 @@ export function createRenderer(config: Config) : RendererProcess {
     let removeAbortListener: (() => void) | undefined;
 
     const waitForProcess = async (child: ChildProcess, signal?: AbortSignal) : Promise<void> => {
-        const url = `http://localhost:${config.get('port')}`;
+        const url = `http://localhost:${config.port}`;
         const launch = new AbortController();
         const waiting = AbortSignal.any([
             launch.signal,
@@ -206,7 +206,7 @@ export function createRenderer(config: Config) : RendererProcess {
 
         try {
             signal?.throwIfAborted();
-            await server.listen(config.get('port'));
+            await server.listen(config.port);
             signal?.throwIfAborted();
         } catch (error) {
             signal?.removeEventListener('abort', closeOnAbort);

@@ -65,7 +65,7 @@ export async function runDevelopmentSession(
     };
 
     const start = async () => {
-        if (!config.get('rendererDevCommand')) {
+        if (!config.rendererDevCommand) {
             assertSupportedNext(config);
         }
 
@@ -84,7 +84,7 @@ export async function runDevelopmentSession(
 
         cleanups.push(renderer.stop);
         await renderer.start(session);
-        logStep(`Loading renderer from http://localhost:${config.get('port')}`);
+        logStep(`Loading renderer from http://localhost:${config.port}`);
 
         cleanups.push(() => reactions);
         session.throwIfAborted();

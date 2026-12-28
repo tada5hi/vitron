@@ -13,7 +13,7 @@ const { runDevelopmentSession } = vi.hoisted(() => ({ runDevelopmentSession: vi.
 vi.mock('../../../src/apps/dev', () => ({ runDevelopmentSession }));
 vi.mock('../../../src/config', async (importOriginal) => ({
     ...await importOriginal<typeof configModule>(),
-    createConfig: vi.fn(async () => ({ get: vi.fn(), set: vi.fn() })),
+    createConfig: vi.fn(async () => ({})),
 }));
 
 afterEach(() => {
@@ -47,14 +47,14 @@ it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const)('aborts the session
 });
 
 it('uses --port', async () => {
-    const set = vi.fn();
+    const config = {};
 
-    vi.mocked(createConfig).mockResolvedValueOnce({ get: vi.fn(), set } as any);
+    vi.mocked(createConfig).mockResolvedValueOnce(config as any);
     runDevelopmentSession.mockResolvedValueOnce(undefined);
 
     await new DevCommand().handler({ root: '/project', port: '4000' } as any);
 
-    expect(set).toHaveBeenCalledWith('port', 4000);
+    expect(config).toMatchObject({ port: 4000 });
 });
 
 it.each(['abc', '4000.5', '0x1F90', '0', '65536'])('rejects --port %s without starting a session', async (port) => {

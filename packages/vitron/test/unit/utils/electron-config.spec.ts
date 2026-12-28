@@ -65,7 +65,7 @@ describe.each([AppName.MAIN, AppName.PRELOAD] as const)('buildElectronConfig for
         const entry = path.join(root, 'src', app, 'index.ts');
 
         expect(result).toBeDefined();
-        expect(result!.mode).toBe(config.get('env'));
+        expect(result!.mode).toBe(config.env);
         expect(result!.root).toBe(path.resolve(root, 'src', app));
         expect(result!.optimizeDeps).toEqual({ rolldownOptions: { transform: { target: 'es2020' } } });
         expect(result!.build).toMatchObject({
@@ -281,7 +281,7 @@ describe('buildMainConfig', () => {
         expect(result.build!.emptyOutDir).toBe(false);
         expect(result.server).toEqual({});
         expect(result.define).toEqual({
-            NODE_ENV: `"${config.get('env')}"`,
+            NODE_ENV: `"${config.env}"`,
             PORT: '"1234"',
         });
         expect(result.build!.rolldownOptions!.plugins).toEqual([
@@ -290,7 +290,7 @@ describe('buildMainConfig', () => {
                 options: {
                     preventAssignment: true,
                     uncrypto: 'crypto',
-                    'process.env.NODE_ENV': `"${config.get('env')}"`,
+                    'process.env.NODE_ENV': `"${config.env}"`,
                     'process.env.PORT': '"1234"',
                 },
             },

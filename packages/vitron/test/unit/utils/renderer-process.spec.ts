@@ -24,7 +24,7 @@ function createConfig(values: Record<string, any>) {
         ...values,
     };
 
-    return { get: (key?: string) => (key ? (all as any)[key] : all) } as any;
+    return all as any;
 }
 
 describe.each([

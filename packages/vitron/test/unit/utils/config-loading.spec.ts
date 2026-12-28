@@ -13,7 +13,7 @@ import path from 'node:path';
 import { inspect } from 'node:util';
 import { createRequire } from 'node:module';
 import { createServer as createViteServer, resolveConfig } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { buildConfig, loadOptions } from '../../../src/config';
 import { buildMainConfig } from '../../../src/apps/main/config';
 import { buildPreloadConfig } from '../../../src/apps/preload/config';
@@ -74,7 +74,7 @@ it('resolves an explicitly selected installed framework package', async () => {
     const manifest = JSON.parse(await readFile(createRequire(import.meta.url).resolve('nuxt/package.json'), 'utf8'));
     const config = buildConfig({ framework: 'nuxt' });
 
-    expect(config.get('framework')).toEqual({ name: 'nuxt', version: manifest.version });
+    expect(config.framework).toEqual({ name: 'nuxt', version: manifest.version });
 });
 
 it.each([true, false])('resolves the project framework with its manifest export set to %s', async (exportManifest) => {
@@ -96,7 +96,7 @@ it.each([true, false])('resolves the project framework with its manifest export 
         // Put framework first so resolution cannot depend on option insertion order.
         const config = buildConfig({ framework: 'nuxt', rootPath: root });
 
-        expect(config.get('framework')).toEqual({ name: 'nuxt', version: '3.12.34' });
+        expect(config.framework).toEqual({ name: 'nuxt', version: '3.12.34' });
     } finally {
         await rm(root, { recursive: true, force: true });
     }
@@ -158,18 +158,70 @@ it('drops unsafe keys from loaded configuration files', async () => {
 });
 
 it('drops unsafe keys when building the configuration', () => {
-    const options = buildConfig(JSON.parse(unsafe)).get();
+    const options = buildConfig(JSON.parse(unsafe));
 
     expectSafe(options);
     expect(options.port).toBe(9123);
 });
 
 it.each([1, 9000, 65535])('accepts port %s', (port) => {
-    expect(buildConfig({ port }).get('port')).toBe(port);
+    expect(buildConfig({ port }).port).toBe(port);
 });
 
 it.each([0, -1, 9000.5, 65536, NaN, '9000'])('rejects port %s instead of falling back to the default', (port) => {
     expect(() => buildConfig({ port: port as number })).toThrow(`Invalid port ${inspect(port)}.`);
+});
+
+it('reports every invalid option at once', () => {
+    const input = {
+        env: 'staging',
+        port: '9000',
+        mainDirectory: 5,
+        mainConfig: {},
+        framework: 'react@19.0.0',
+    };
+    let message = '';
+
+    // Vitest sets NODE_ENV, which wins over the option.
+    vi.stubEnv('NODE_ENV', undefined);
+
+    try {
+        buildConfig(input as any);
+    } catch (error) {
+        ({ message } = error as Error);
+    } finally {
+        vi.unstubAllEnvs();
+    }
+
+    expect(message.split('\n')).toEqual([
+        'The configuration is invalid.',
+        "- env: Expected one of production, development, test, received 'staging'.",
+        "- port: Invalid port '9000'. Use an integer between 1 and 65535.",
+        "- framework: Expected nuxt or next with a version, received 'react@19.0.0'.",
+        '- mainDirectory: Expected a string, received 5.',
+        '- mainConfig: Expected a function, received {}.',
+    ]);
+});
+
+it('treats undefined options as unset', () => {
+    expect(buildConfig({ port: undefined, mainDirectory: undefined })).toMatchObject({ port: 9000, mainDirectory: 'src/main' });
+});
+
+it('resolves a relative root path', () => {
+    expect(buildConfig({ rootPath: 'app' }).rootPath).toBe(path.resolve('app'));
+});
+
+it.each([
+    ['production', 'production'],
+    ['staging', undefined],
+])('reads NODE_ENV=%s as %s', (value, expected) => {
+    vi.stubEnv('NODE_ENV', value);
+
+    try {
+        expect(buildConfig({}).env).toBe(expected);
+    } finally {
+        vi.unstubAllEnvs();
+    }
 });
 
 it.each(['export default undefined;', 'export default null;'])('keeps other files when one contains %s', async (body) => {
