@@ -6,6 +6,7 @@
  */
 
 import type { ChildProcess } from 'node:child_process';
+import { createServer as createNetServer } from 'node:net';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import kill from 'tree-kill';
@@ -122,6 +123,50 @@ function terminateProcess(child: ChildProcess) : Promise<void> {
     }).finally(() => clearTimeout(timer));
 }
 
+const LOOPBACK_HOSTS = ['127.0.0.1', '::1'] as const;
+
+function probeLoopbackPort(port: number, host: string) : Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+        const server = createNetServer();
+
+        server.unref();
+        server.once('error', (error: NodeJS.ErrnoException) => {
+            if (error.code === 'EADDRINUSE') {
+                reject(new Error(`Port ${port} is already in use.`));
+
+                return;
+            }
+
+            if (error.code === 'EADDRNOTAVAIL' || error.code === 'EAFNOSUPPORT') {
+                resolve();
+
+                return;
+            }
+
+            reject(error);
+        });
+        server.listen({
+            port,
+            host,
+            exclusive: true,
+        }, () => {
+            server.close((error) => (error ? reject(error) : resolve()));
+        });
+    });
+}
+
+async function assertPortAvailable(port: number) : Promise<void> {
+    const results = await Promise.allSettled(
+        LOOPBACK_HOSTS.map((host) => probeLoopbackPort(port, host)),
+    );
+
+    for (const result of results) {
+        if (result.status === 'rejected') {
+            throw result.reason;
+        }
+    }
+}
+
 export function createRenderer(config: Config) : RendererProcess {
     let myProcess : ChildProcess | undefined;
     let closing : Promise<void> | undefined;
@@ -233,6 +278,9 @@ export function createRenderer(config: Config) : RendererProcess {
             return;
         }
 
+        signal?.throwIfAborted();
+
+        await assertPortAvailable(config.get('port'));
         signal?.throwIfAborted();
 
         const child = spawnRendererProcess(config);

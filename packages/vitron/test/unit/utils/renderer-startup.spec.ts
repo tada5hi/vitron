@@ -133,7 +133,7 @@ it.each(['127.0.0.1', '::1'])('waits for an external renderer on %s to return a 
         response.end(ready ? 'renderer ready' : 'renderer starting');
     });
 
-    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(new ChildProcess());
+    const spawnSpy = vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(new ChildProcess());
 
     let started = false;
     const startup = renderer.start().then(() => {
@@ -141,7 +141,7 @@ it.each(['127.0.0.1', '::1'])('waits for an external renderer on %s to return a 
     });
 
     try {
-        await new Promise(setImmediate);
+        await vi.waitFor(() => expect(spawnSpy).toHaveBeenCalledOnce());
         expect(started).toBe(false);
 
         server.listen(port, host);
@@ -318,11 +318,12 @@ it('kills an external renderer that ignores SIGTERM when startup is cancelled', 
     externalRenderers.push(child);
     await once(child.stdout!, 'data');
 
-    vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(child);
+    const spawnSpy = vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(child);
 
     const controller = new AbortController();
     const startup = renderer.start(controller.signal);
 
+    await vi.waitFor(() => expect(spawnSpy).toHaveBeenCalledOnce());
     controller.abort();
 
     await expect(startup).rejects.toBe(controller.signal.reason);
@@ -557,5 +558,62 @@ it('stop is idempotent', async () => {
         await expect(bindPort(port)).resolves.toBeUndefined();
     } finally {
         await renderer.stop();
+    }
+});
+
+it.each(['127.0.0.1', '::1'])('rejects before spawning an external renderer when %s port is already in use', async (host) => {
+    const occupant = createServer((_request, response) => response.end('foreign page'));
+
+    occupant.listen(0, host);
+    await once(occupant, 'listening');
+
+    const address = occupant.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
+    const spawnSpy = vi.spyOn(processes, 'spawnRendererProcess').mockReturnValue(new ChildProcess());
+
+    try {
+        await expect(renderer.start()).rejects.toThrow(`Port ${port} is already in use.`);
+        expect(spawnSpy).not.toHaveBeenCalled();
+        expect(renderer.up()).toBe(false);
+    } finally {
+        await renderer.stop();
+        await new Promise<void>((resolve, reject) => {
+            occupant.close((error) => (error ? reject(error) : resolve()));
+        });
+    }
+});
+
+it('rejects before spawning when a non-HTTP server holds the port and succeeds once freed', async () => {
+    const occupant = createNetServer();
+
+    occupant.listen(0, HOST);
+    await once(occupant, 'listening');
+
+    const address = occupant.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const renderer = createRenderer(buildConfig({ rootPath: process.cwd(), port }));
+    const spawnSpy = vi.spyOn(processes, 'spawnRendererProcess').mockImplementation(() => spawnExternalRenderer(port, 'own renderer'));
+
+    try {
+        await expect(renderer.start()).rejects.toThrow(`Port ${port} is already in use.`);
+        expect(spawnSpy).not.toHaveBeenCalled();
+
+        await new Promise<void>((resolve, reject) => {
+            occupant.close((error) => (error ? reject(error) : resolve()));
+        });
+
+        await renderer.start();
+        expect(spawnSpy).toHaveBeenCalledOnce();
+        expect(renderer.up()).toBe(true);
+        expect(await (await fetch(`http://localhost:${port}`)).text()).toBe('own renderer');
+    } finally {
+        await renderer.stop();
+
+        if (occupant.listening) {
+            await new Promise<void>((resolve, reject) => {
+                occupant.close((error) => (error ? reject(error) : resolve()));
+            });
+        }
     }
 });
