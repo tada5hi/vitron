@@ -240,8 +240,8 @@ The files land next to each build output, such as `.vitron/renderer/third-party-
 ## Notes
 
 - **Static desktop renderer.** Packaged loading serves files; it does not start a framework SSR server.
-- **Browser storage needs a free port 3000.** `localStorage`, IndexedDB and cookies belong to the page's origin. A packaged app loads `http://localhost:3000` to keep them between launches. If the port is in use, for example by another Vitron app or a second window, that window loads `http://127.0.0.1` on a random port and starts with empty storage. Keep data you cannot lose in the main process.
-- **Renderer dependencies are bundled.** The built-in Vite renderer bundles everything it imports. Main and preload builds keep `dependencies` and `peerDependencies` external.
+- **Browser storage needs a free port 3000.** `localStorage` and IndexedDB belong to the page's origin, which includes the port. A packaged app loads `http://localhost:3000` to keep them between launches. If the port is in use, for example by another Vitron app or a second window, that window loads `http://127.0.0.1` on a random port and starts with empty storage. Cookies ignore the port, so windows on `127.0.0.1` can see each other's. Keep data you cannot lose in the main process.
+- **Renderer dependencies are bundled.** The built-in Vite renderer bundles the project dependencies it imports; only Electron's own modules stay external. Main and preload builds keep `dependencies` and `peerDependencies` external.
 - **External renderers have 60 seconds to answer.** `vitron dev` waits until a Nuxt, Next.js or custom renderer answers at `/`. Any status except 502, 503 and 504 counts as ready.
 - **The first main or preload build must succeed.** An error in it ends `vitron dev`; later errors keep it watching.
 - **Framework versions matter.** Nuxt and Next are detected from the project's package manifest. Next.js 14 and newer are supported through static export (`output: 'export'`, `distDir: 'dist'`); older versions are rejected before the dev server or build starts, unless you set custom renderer commands.
