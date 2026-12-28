@@ -7,7 +7,6 @@
 
 import path from 'node:path';
 import { merge } from 'smob';
-import { ValidupError } from 'validup';
 import { detectFrameworkSync } from '../../utils';
 import type { Config, OptionsInput } from '../types';
 import { OptionsValidator } from '../validator';
@@ -16,27 +15,25 @@ import { extractConfigFromEnv } from './env';
 const validator = new OptionsValidator();
 
 function validate(input: Record<string, any>) : Config {
-    try {
-        return validator.runSync(input, {
-            defaults: {
-                port: 9000,
-                rootPath: '.',
-                buildDirectory: '.vitron',
-                preloadDirectory: 'src/preload',
-                rendererDirectory: 'src/renderer',
-                rendererBuildDirectory: 'dist',
-                mainDirectory: 'src/main',
-            },
-        });
-    } catch (error) {
-        if (error instanceof ValidupError) {
-            const issues = error.issues.map((issue) => `- ${issue.path.join('.')}: ${issue.message}`);
+    const result = validator.safeRunSync(input, {
+        defaults: {
+            port: 9000,
+            rootPath: '.',
+            buildDirectory: '.vitron',
+            preloadDirectory: 'src/preload',
+            rendererDirectory: 'src/renderer',
+            rendererBuildDirectory: 'dist',
+            mainDirectory: 'src/main',
+        },
+    });
 
-            throw new Error(`The configuration is invalid.\n${issues.join('\n')}`, { cause: error });
-        }
+    if (!result.success) {
+        const issues = result.error.issues.map((issue) => `- ${issue.path.join('.')}: ${issue.message}`);
 
-        throw error;
+        throw new Error(`The configuration is invalid.\n${issues.join('\n')}`);
     }
+
+    return result.data;
 }
 
 export function buildConfig(input: OptionsInput) : Config {
