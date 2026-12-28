@@ -56,9 +56,10 @@ async function listen() : Promise<void> {
     const target = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 
     app.commandLine.appendSwitch(RESOLVER_SWITCH, [
-        app.commandLine.getSwitchValue(RESOLVER_SWITCH),
+        // Chromium uses the first match, so a wildcard of the application must not come first.
         `MAP ${HOST} ${target}`,
         `MAP *.${HOST} ${target}`,
+        app.commandLine.getSwitchValue(RESOLVER_SWITCH),
     ].filter(Boolean).join(','));
 }
 

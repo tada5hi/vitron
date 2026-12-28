@@ -262,11 +262,12 @@ it('makes Chromium check for a new version of every file', async () => {
     expect((await get('/')).headers['cache-control']).toBe('public,max-age=0,must-revalidate');
 });
 
-it('keeps resolver rules the application has set', async () => {
-    switches.set('host-resolver-rules', 'MAP example.com 127.0.0.1');
+it('puts its resolver rules before those of the application', async () => {
+    // Chromium uses the first match, and this one would send the renderer to port 80.
+    switches.set('host-resolver-rules', 'MAP *.localhost 127.0.0.1');
     await open();
 
-    expect(switches.get('host-resolver-rules')).toMatch(/^MAP example\.com 127\.0\.0\.1,MAP vitron\.localhost 127\.0\.0\.1:\d+,MAP \*\.vitron\.localhost 127\.0\.0\.1:\d+$/);
+    expect(switches.get('host-resolver-rules')).toMatch(/^MAP vitron\.localhost 127\.0\.0\.1:\d+,MAP \*\.vitron\.localhost 127\.0\.0\.1:\d+,MAP \*\.localhost 127\.0\.0\.1$/);
 });
 
 it('rejects when it was imported after the app is ready', async () => {
