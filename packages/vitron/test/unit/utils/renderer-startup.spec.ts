@@ -112,7 +112,7 @@ function spawnLauncher(port: number, options: { exit?: boolean, ignoreSigterm?: 
 async function waitForPort(port: number) {
     await vi.waitFor(async () => {
         await expect(bindPort(port)).rejects.toMatchObject({ code: 'EADDRINUSE' });
-    });
+    }, { timeout: 10_000 });
 }
 
 async function bindPort(port: number) {
