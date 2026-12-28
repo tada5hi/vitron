@@ -17,6 +17,10 @@ import { buildConfig } from '../../../src/config/utils/build';
 
 vi.mock('cross-spawn', () => ({ default: vi.fn() }));
 
+const isWindows = process.platform === 'win32';
+// Windows stops Electron with taskkill, which ends it with 1; POSIX lets it exit gracefully.
+const STOPPED = isWindows ? 1 : 0;
+
 const children: {
     process: ChildProcess,
     output: string,
@@ -80,7 +84,7 @@ async function ready(index: number) {
     return child;
 }
 
-it.skipIf(process.platform === 'win32')('waits for the listening process to exit before stop resolves', async () => {
+it('waits for the listening process to exit before stop resolves', async () => {
     const electron = createElectron(buildConfig({ rootPath: process.cwd() }), createLogger('silent'));
 
     electron.start();
@@ -89,12 +93,12 @@ it.skipIf(process.platform === 'win32')('waits for the listening process to exit
 
     await electron.stop();
 
-    expect(original.exitCode).toBe(0);
+    expect(original.exitCode).toBe(STOPPED);
     expect(electron.up()).toBe(false);
     await expect(fetch(`http://127.0.0.1:${port}`)).rejects.toThrow();
 });
 
-it.skipIf(process.platform === 'win32')('shares shutdown between concurrent restarts before replacing the port owner', async () => {
+it('shares shutdown between concurrent restarts before replacing the port owner', async () => {
     const electron = createElectron(buildConfig({ rootPath: process.cwd() }), createLogger('silent'));
 
     electron.start();
@@ -103,7 +107,7 @@ it.skipIf(process.platform === 'win32')('shares shutdown between concurrent rest
 
     await Promise.all([electron.restart(), electron.restart()]);
 
-    expect(original.exitCode).toBe(0);
+    expect(original.exitCode).toBe(STOPPED);
 
     const replacement = await ready(1);
 
@@ -111,7 +115,7 @@ it.skipIf(process.platform === 'win32')('shares shutdown between concurrent rest
     expect(children).toHaveLength(2);
     expect(children.map((child) => child.errors).join('')).not.toContain('EADDRINUSE');
     await electron.stop();
-    expect(replacement.exitCode).toBe(0);
+    expect(replacement.exitCode).toBe(STOPPED);
 });
 
 it('allows a new process after the previous process closes unexpectedly', async () => {
@@ -131,7 +135,9 @@ it('allows a new process after the previous process closes unexpectedly', async 
     await electron.stop();
 });
 
-it.skipIf(process.platform === 'win32')('force stops a process that does not finish graceful shutdown', { timeout: 15_000 }, async () => {
+it('force stops a process that does not finish graceful shutdown', { timeout: 15_000 }, async ({ skip }) => {
+    skip(isWindows, 'Windows has no graceful SIGTERM shutdown to outlast; stop always uses taskkill.');
+
     shutdownDelay = 60_000;
 
     const electron = createElectron(buildConfig({ rootPath: process.cwd() }), createLogger('silent'));
@@ -147,7 +153,7 @@ it.skipIf(process.platform === 'win32')('force stops a process that does not fin
     await expect(fetch(`http://127.0.0.1:${port}`)).rejects.toThrow();
 });
 
-it.skipIf(process.platform === 'win32')('keeps the process stopped when shutdown interrupts a restart', async () => {
+it('keeps the process stopped when shutdown interrupts a restart', async () => {
     const electron = createElectron(buildConfig({ rootPath: process.cwd() }), createLogger('silent'));
 
     electron.start();
@@ -196,7 +202,7 @@ it('reports an unrequested exit with its code', async () => {
     expect(electron.up()).toBe(false);
 });
 
-it.skipIf(process.platform === 'win32')('does not report an exit caused by stop or restart', async () => {
+it('does not report an exit caused by stop or restart', async () => {
     const onExit = vi.fn();
     const electron = createElectron(buildConfig({ rootPath: process.cwd() }), createLogger('silent'), onExit);
 

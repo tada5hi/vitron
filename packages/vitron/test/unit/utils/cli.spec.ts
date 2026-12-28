@@ -17,6 +17,11 @@ const packageRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const manifest = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
 const cliPath = path.join(packageRoot, manifest.bin.vitron);
 
+// Windows can keep the working directory of an exited process locked for a moment.
+function removeRoot(root: string) {
+    return rm(root, { recursive: true, force: true, maxRetries: 10 });
+}
+
 it('starts the built command line entry point', () => {
     const result = spawnSync(process.execPath, [cliPath, '--help'], {
         encoding: 'utf8',
@@ -44,7 +49,7 @@ it('prints a development failure once, without the usage text', { timeout: 15_00
         expect(output.split('The main entrypoint file could not be located').length - 1).toBe(1);
         expect(output).not.toContain('Options:');
     } finally {
-        await rm(root, { recursive: true, force: true });
+        await removeRoot(root);
     }
 });
 
@@ -73,7 +78,7 @@ it('writes a whole development failure to a slow pipe before exiting', { timeout
         expect(status).toBe(1);
         expect(Buffer.concat(chunks).includes('END-OF-FAILURE')).toBe(true);
     } finally {
-        await rm(root, { recursive: true, force: true });
+        await removeRoot(root);
     }
 });
 
@@ -103,7 +108,7 @@ it.each(['main', 'preload'])('exits nonzero when a %s plugin options hook throws
         expect(result.status).toBe(1);
         expect(`${result.stdout}${result.stderr}`).toContain('options failed');
     } finally {
-        await rm(root, { recursive: true, force: true });
+        await removeRoot(root);
     }
 });
 
@@ -127,6 +132,6 @@ it('exits nonzero after initial main compilation fails without launching Electro
         expect(result.stderr).toContain('src/main/index.ts');
         expect(stripVTControlCharacters(result.stderr)).toContain('export const value = ;');
     } finally {
-        await rm(root, { recursive: true, force: true });
+        await removeRoot(root);
     }
 });

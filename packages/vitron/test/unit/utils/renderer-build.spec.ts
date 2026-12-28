@@ -199,7 +199,8 @@ describe('next build', () => {
         fs.writeFileSync(path.join(external, 'dist/index.html'), 'stale');
         fs.mkdirSync(path.join(external, 'dist/_next'));
         fs.mkdirSync(path.join(root, 'renderer'), { recursive: true });
-        fs.symlinkSync(external, path.join(root, 'renderer/generated'), 'dir');
+        // Windows creates junctions without Developer Mode; POSIX ignores the type.
+        fs.symlinkSync(external, path.join(root, 'renderer/generated'), 'junction');
 
         await expect(buildRendererApp(next({ rootPath: root, rendererBuildDirectory: 'generated/dist' })))
             .rejects.toThrow('distDir');
@@ -339,8 +340,8 @@ describe('renderer build without mocks', () => {
         try {
             await expect(buildRendererApp(createConfig({
                 rootPath: root,
-                rendererBuildCommand: () => 'true && false',
-            }))).rejects.toThrow('true && false exited with status 1.');
+                rendererBuildCommand: () => 'cd . && exit 1',
+            }))).rejects.toThrow('cd . && exit 1 exited with status 1.');
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
         }

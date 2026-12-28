@@ -19,6 +19,7 @@ import * as processes from '../../../src/apps/renderer/ps';
 import { buildConfig } from '../../../src/config/utils/build';
 
 const HOST = '127.0.0.1';
+const isWindows = process.platform === 'win32';
 
 let projects: string[] = [];
 const externalRenderers: ChildProcess[] = [];
@@ -50,7 +51,7 @@ afterEach(async () => {
         killGroup(pid);
     }
 
-    await Promise.all(projects.map((project) => fs.rm(project, { recursive: true, force: true })));
+    await Promise.all(projects.map((project) => fs.rm(project, { recursive: true, force: true, maxRetries: 10 })));
     projects = [];
 });
 
@@ -92,8 +93,9 @@ function spawnLauncher(port: number, options: { exit?: boolean, ignoreSigterm?: 
         ${options.ignoreSigterm ? "process.on('SIGTERM', () => {});" : ''}
         require('node:http').createServer((_request, response) => response.end('worker')).listen(${port}, ${JSON.stringify(HOST)});
     `;
+    // On Windows, Node ends its non-detached children when it exits; a shell does not.
     const child = spawn(process.execPath, ['-e', `
-        require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}], { stdio: 'ignore' });
+        require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}], { stdio: 'ignore', detached: ${isWindows} });
         ${options.exit ? 'setTimeout(() => process.exit(0), 200);' : 'setInterval(() => {}, 1000);'}
     `], { stdio: 'ignore', detached: process.platform !== 'win32' });
 
@@ -297,8 +299,14 @@ it('kills an external renderer that ignores SIGTERM and stops once', async () =>
     await renderer.start();
     await Promise.all([renderer.stop(), renderer.stop()]);
 
-    expect(child.signalCode).toBe('SIGKILL');
-    expect(kill.mock.calls.filter(([, signal]) => signal === 'SIGTERM')).toHaveLength(1);
+    // Windows has no signals: taskkill ends the process with an exit code.
+    if (isWindows) {
+        expect(child.exitCode).toBe(1);
+    } else {
+        expect(child.signalCode).toBe('SIGKILL');
+        expect(kill.mock.calls.filter(([, signal]) => signal === 'SIGTERM')).toHaveLength(1);
+    }
+
     expect(renderer.up()).toBe(false);
     await expect(bindPort(port)).resolves.toBeUndefined();
 
@@ -326,7 +334,13 @@ it('kills an external renderer that ignores SIGTERM when startup is cancelled', 
     controller.abort();
 
     await expect(startup).rejects.toBe(controller.signal.reason);
-    expect(child.signalCode).toBe('SIGKILL');
+
+    if (isWindows) {
+        expect(child.exitCode).toBe(1);
+    } else {
+        expect(child.signalCode).toBe('SIGKILL');
+    }
+
     expect(renderer.up()).toBe(false);
 }, 15_000);
 
@@ -351,6 +365,41 @@ it('stop frees the port when the launcher already exited', async () => {
 
     await renderer.start();
     await once(launcher, 'close');
+    await waitForPort(port);
+
+    await renderer.stop();
+    await expect(bindPort(port)).resolves.toBeUndefined();
+});
+
+it('stop frees the port when the shell of a custom command already exited', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vitron-renderer-'));
+    const port = await getRandomPort(HOST);
+
+    projects.push(root);
+    await fs.writeFile(path.join(root, 'worker.cjs'), `
+        require('node:http').createServer((_request, response) => response.end('worker')).listen(${port}, ${JSON.stringify(HOST)});
+    `);
+    await fs.writeFile(path.join(root, 'wait.cjs'), `
+        setInterval(() => require('node:fs').existsSync('ready') && process.exit(0), 50);
+    `);
+
+    const spawnProcess = vi.spyOn(processes, 'spawnRendererProcess');
+    const renderer = createRenderer(buildConfig({
+        rootPath: root,
+        port,
+        rendererDevCommand: () => `${isWindows ? 'start "" /b node worker.cjs' : 'node worker.cjs'} & node wait.cjs`,
+    }));
+
+    await renderer.start();
+
+    const shell = spawnProcess.mock.results[0].value as ChildProcess;
+
+    workerGroups.push(shell.pid!);
+
+    const closed = once(shell, 'close');
+
+    await fs.writeFile(path.join(root, 'ready'), '');
+    await closed;
     await waitForPort(port);
 
     await renderer.stop();
@@ -385,7 +434,9 @@ async function startFakeGroup() {
     return renderer;
 }
 
-it('stop resolves when a process group stays visible after SIGKILL', async () => {
+it('stop resolves when a process group stays visible after SIGKILL', async ({ skip }) => {
+    skip(isWindows, 'Windows has no process groups to signal.');
+
     const renderer = await startFakeGroup();
     const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -397,7 +448,9 @@ it('stop resolves when a process group stays visible after SIGKILL', async () =>
     expect(renderer.up()).toBe(false);
 }, 15_000);
 
-it('stop warns when a process group cannot be signalled', async () => {
+it('stop warns when a process group cannot be signalled', async ({ skip }) => {
+    skip(isWindows, 'Windows has no process groups to signal.');
+
     const renderer = await startFakeGroup();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
