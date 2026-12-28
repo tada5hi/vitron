@@ -1,4 +1,10 @@
 import { inject } from 'vitron/renderer';
 
-const foo = inject<string>('foo');
-console.log(foo);
+const title = document.querySelector('h1');
+
+if (title) {
+    title.textContent = 'Welcome to Vitron';
+}
+
+// Provided by src/preload/index.ts
+console.log(inject<string>('foo'));
