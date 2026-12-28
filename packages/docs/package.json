@@ -1,0 +1,15 @@
+{
+    "name": "@vitron/docs",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vitepress dev . --temp .temp",
+        "build": "vitepress build . --temp .temp"
+    },
+    "devDependencies": {
+        "@fontsource-variable/figtree": "^6.0.0",
+        "@fontsource-variable/jetbrains-mono": "^6.0.1",
+        "vitepress": "^1.6.4"
+    }
+}

@@ -7,7 +7,7 @@
   <a href="https://github.com/tada5hi/vitron/actions/workflows/main.yml"><img src="https://github.com/tada5hi/vitron/actions/workflows/main.yml/badge.svg" alt="Continuous integration"></a>
   <a href="https://github.com/tada5hi/vitron/blob/master/LICENSE"><img src="https://img.shields.io/github/license/tada5hi/vitron" alt="MIT license"></a>
 </p>
-<p align="center"><a href="#why-vitron">Why Vitron?</a> · <a href="#installation">Installation</a> · <a href="#usage">Usage</a> · <a href="#utilities">Runtime helpers</a> · <a href="#configuration">Configuration</a></p>
+<p align="center"><a href="https://vitron.tada5hi.net">Documentation</a> · <a href="#why-vitron">Why Vitron?</a> · <a href="#installation">Installation</a> · <a href="#usage">Usage</a> · <a href="#utilities">Runtime helpers</a> · <a href="#configuration">Configuration</a></p>
 
 ---
 

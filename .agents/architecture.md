@@ -4,6 +4,8 @@
 
 README visuals live in `packages/vitron/assets/` and ship with the package; both READMEs reference them by relative path. npm resolves those paths through `repository.directory` against the default branch, so keep the files in place.
 
+`packages/docs` is the private VitePress site for vitron.tada5hi.net. Update its pages together with the package README when behavior, options or flags change. Landing page text lives in the frontmatter of `index.md`; colors are `--vt-*` tokens in `.vitepress/theme/style.css`; some code blocks are imported from `examples/`. Landing sections and the footer stay outside the default theme's home layout and footer. The site is not part of the release-please configuration.
+
 | Source | Responsibility |
 | --- | --- |
 | `src/cli/` | `init`, `dev` and `build` commands, defined with citty |

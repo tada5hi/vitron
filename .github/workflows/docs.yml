@@ -1,0 +1,68 @@
+name: Docs
+
+on:
+    push:
+        branches: [master]
+        paths:
+            - 'packages/docs/**'
+            - 'examples/**'
+            - '.github/workflows/docs.yml'
+    pull_request:
+        paths:
+            - 'packages/docs/**'
+            - 'examples/**'
+            - '.github/workflows/docs.yml'
+
+concurrency:
+    group: docs-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    PRIMARY_NODE_VERSION: 26
+
+jobs:
+    build:
+        name: Build
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  # Page dates come from the git history.
+                  fetch-depth: 0
+            - name: Install
+              uses: ./.github/actions/install
+              with:
+                  node-version: ${{ env.PRIMARY_NODE_VERSION }}
+            - name: Build docs
+              run: npm run build --workspace=packages/docs
+            - name: Upload site
+              if: github.event_name == 'push'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: docs-dist
+                  path: packages/docs/.vitepress/dist
+                  include-hidden-files: true
+
+    deploy:
+        name: Deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Download site
+              uses: actions/download-artifact@v8
+              with:
+                  name: docs-dist
+                  path: dist
+            - name: Deploy
+              uses: peaceiris/actions-gh-pages@v4
+              with:
+                  github_token: ${{ secrets.GITHUB_TOKEN }}
+                  publish_dir: dist
+                  cname: vitron.tada5hi.net
