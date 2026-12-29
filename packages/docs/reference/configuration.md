@@ -9,6 +9,10 @@ export default {
 };
 ```
 
+TypeScript files may use any TypeScript syntax, including enums and parameter properties. Type errors are not checked.
+
+If your project has several of these files, Vitron merges them. When two set the same option, the file whose name comes first alphabetically wins, so `vitron.config.cjs` beats `vitron.config.json`.
+
 Every option is optional. If any are invalid, Vitron stops with one error that lists them all.
 
 ## Development
