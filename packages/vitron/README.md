@@ -169,7 +169,7 @@ The package root is the command-line entry; use the subpaths above for runtime h
 
 ## Configuration
 
-Vitron loads `vitron.config.{ts,cts,mts,cjs,mjs,js,json}` files through locter. A CommonJS configuration can change the source layout:
+Vitron loads `vitron.config.{ts,cts,mts,cjs,mjs,js,json}` files through locter. TypeScript files may use any TypeScript syntax, including enums. Several files are merged; when two set the same option, the alphabetically first file name wins. A CommonJS configuration can change the source layout:
 
 ```js
 module.exports = {

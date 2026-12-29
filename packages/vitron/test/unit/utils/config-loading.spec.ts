@@ -118,6 +118,62 @@ it('merges every discovered configuration file', async () => {
 });
 
 it.each([
+    ['cjs', 'json'],
+    ['json', 'cjs'],
+])('prefers the alphabetically first configuration file when created in the order %s, %s', async (...extensions) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-order-'));
+    const bodies: Record<string, string> = {
+        cjs: 'module.exports = { port: 9001 };',
+        json: '{"port":9002}',
+    };
+
+    try {
+        for (const extension of extensions) {
+            await writeFile(path.join(root, `vitron.config.${extension}`), bodies[extension]!);
+        }
+
+        expect(await loadOptions(root)).toEqual({ port: 9001 });
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+it.each(['ts', 'mts', 'cts'])('loads a %s configuration with syntax Node.js cannot strip', async (extension) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-syntax-'));
+
+    try {
+        await writeFile(path.join(root, 'package.json'), '{"type":"module"}');
+        await writeFile(path.join(root, `vitron.config.${extension}`), `
+enum Port { Renderer = 9123 }
+class Settings { constructor(public port: number) {} }
+${extension === 'cts' ? 'module.exports =' : 'export default'} { port: new Settings(Port.Renderer).port };
+`);
+
+        expect((await loadOptions(root)).port).toBe(9123);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+it.each(['ts', 'mts', 'cts'])('runs a %s configuration that throws a SyntaxError only once', async (extension) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'vitron-config-throw-'));
+    const runs = path.join(root, 'runs.txt');
+
+    try {
+        await writeFile(path.join(root, 'package.json'), '{"type":"module"}');
+        await writeFile(path.join(root, `vitron.config.${extension}`), `
+process.getBuiltinModule('node:fs').appendFileSync(${JSON.stringify(runs)}, 'x');
+throw new SyntaxError('broken configuration');
+`);
+
+        await expect(loadOptions(root)).rejects.toThrow('broken configuration');
+        expect(await readFile(runs, 'utf8')).toBe('x');
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+it.each([
     ['named-only ESM', 'mjs', 'export const port = 9123;'],
     ['named-only TypeScript', 'ts', 'export const port: number = 9123;'],
     ['transpiled CommonJS', 'cjs', 'exports.__esModule = true; exports.default = { port: 9123 };'],

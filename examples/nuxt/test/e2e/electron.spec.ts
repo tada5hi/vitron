@@ -4,7 +4,7 @@ test.use({ exampleName: 'nuxt' });
 
 test('develops a real Electron renderer and applies source updates', async ({ example }) => {
     await replaceSource(example.root, 'src/renderer/app.vue', '<template>', `<script setup>
-onNuxtReady(() => document.documentElement.setAttribute('data-e2e-ready', 'true'));
+onNuxtReady(() => document.documentElement.setAttribute('data-e2e-ready', 'true'), { timeout: 5000 });
 </script>
 <template>`);
 
